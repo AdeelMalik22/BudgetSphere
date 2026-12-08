@@ -76,6 +76,18 @@ fun scheduleReminder(context: Context, monthly: Boolean, enabled: Boolean) {
         PeriodicWorkRequestBuilder<ReminderWorker>(1, TimeUnit.DAYS)
             .setInputData(workDataOf("monthly" to monthly))
             .setInitialDelay(1, TimeUnit.DAYS)
+            .addTag("budgetsphere-reminder")
             .build()
     manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.KEEP, request)
+}
+
+fun cancelReminders(context: Context) {
+    val manager = WorkManager.getInstance(context)
+    manager.cancelUniqueWork("daily-expense")
+    manager.cancelUniqueWork("monthly-review")
+    manager.cancelAllWorkByTag("budgetsphere-reminder")
+    context.getSystemService(NotificationManager::class.java)?.apply {
+        cancel(1)
+        cancel(2)
+    }
 }

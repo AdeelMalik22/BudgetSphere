@@ -1,10 +1,12 @@
 package com.budgetsphere.app.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.budgetsphere.app.core.*
 import com.budgetsphere.app.data.*
 import com.budgetsphere.app.domain.*
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.*
@@ -18,6 +20,7 @@ constructor(
     val finance: FinanceStore,
     val settings: Settings,
     val privacy: PrivacyManager,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
     val busy = MutableStateFlow(false)
     val message = MutableStateFlow<String?>(null)
@@ -81,6 +84,7 @@ constructor(
 
     fun logout() {
         operation?.cancel()
+        cancelReminders(context)
         finance.clearWorkspace()
         accounts.logout()
     }
