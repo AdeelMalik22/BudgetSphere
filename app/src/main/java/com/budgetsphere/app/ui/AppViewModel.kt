@@ -20,7 +20,7 @@ constructor(
     val finance: FinanceStore,
     val settings: Settings,
     val privacy: PrivacyManager,
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
     val busy = MutableStateFlow(false)
     val message = MutableStateFlow<String?>(null)

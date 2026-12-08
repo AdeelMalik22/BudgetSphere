@@ -119,22 +119,24 @@ fun Dashboard(data: WorkspaceData, vm: AppViewModel, hidden: Boolean, onAdd: (St
 
 @Composable
 private fun BalanceHero(totals: Totals, currency: String, hidden: Boolean) {
+    val hero = MaterialTheme.colorScheme.primaryContainer
+    val heroText = MaterialTheme.colorScheme.onPrimaryContainer
     Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = Navy,
-        contentColor = Color.White,
+        color = hero,
+        contentColor = heroText,
         tonalElevation = 4.dp,
     ) {
-        Box(Modifier.background(Brush.linearGradient(listOf(Navy, Color(0xFF243A61))))) {
+        Box(Modifier.background(Brush.linearGradient(listOf(hero, MaterialTheme.colorScheme.surfaceVariant)))) {
             Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Available balance", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(.72f))
+                        Text("Available balance", style = MaterialTheme.typography.labelLarge, color = heroText.copy(.72f))
                         MoneyText(totals.balance, currency, hidden, true)
                     }
-                    Box(Modifier.size(44.dp).background(Color.White.copy(.12f), MaterialTheme.shapes.small), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                        Icon(Icons.Outlined.AccountBalanceWallet, null, tint = Color.White)
+                    Box(Modifier.size(44.dp).background(heroText.copy(.12f), MaterialTheme.shapes.small), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Icon(Icons.Outlined.AccountBalanceWallet, null, tint = heroText)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -148,10 +150,11 @@ private fun BalanceHero(totals: Totals, currency: String, hidden: Boolean) {
 
 @Composable
 private fun RowScope.HeroMetric(label: String, amount: Long, currency: String, hidden: Boolean, color: Color) {
+    val heroText = MaterialTheme.colorScheme.onPrimaryContainer
     Row(Modifier.weight(1f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(8.dp).background(color, CircleShape))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(.62f))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = heroText.copy(.62f))
             Text(if (hidden) "••••••" else Money.format(amount, currency), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
     }

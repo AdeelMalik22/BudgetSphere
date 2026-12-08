@@ -161,7 +161,11 @@ constructor(
     }
 
     override suspend fun biometricAccount(identifier: String) =
-        withContext(Dispatchers.IO) { dao.account(Validation.identifier(identifier))?.toDomain() }
+        withContext(Dispatchers.IO) {
+            dao.account(Validation.identifier(identifier))
+                ?.takeIf { it.biometricCipher != null && it.biometricIv != null }
+                ?.toDomain()
+        }
 
     override suspend fun enableBiometric(accountId: String, ciphertext: ByteArray, iv: ByteArray) {
         val expected = generation()

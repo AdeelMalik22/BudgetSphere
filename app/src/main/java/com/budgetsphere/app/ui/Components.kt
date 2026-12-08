@@ -82,18 +82,32 @@ fun MoneyText(amount: Long, currency: String, hidden: Boolean, large: Boolean = 
 }
 
 @Composable
-fun FormField(label: String, value: String, onChange: (String) -> Unit, password: Boolean = false, numeric: Boolean = false, multiline: Boolean = false, error: String? = null, modifier: Modifier = Modifier) {
+fun FormField(label: String, value: String, onChange: (String) -> Unit, password: Boolean = false, numeric: Boolean = false, multiline: Boolean = false, error: String? = null, modifier: Modifier = Modifier, passwordVisible: Boolean = false, onPasswordVisibilityChange: (() -> Unit)? = null) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = .72f),
+        ),
         singleLine = !multiline,
         minLines = if (multiline) 3 else 1,
         isError = error != null,
         supportingText = error?.let { { Text(it) } },
-        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation = if (password && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon = if (password && onPasswordVisibilityChange != null) {
+            {
+                IconButton(onClick = onPasswordVisibilityChange) {
+                    Icon(
+                        if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                    )
+                }
+            }
+        } else null,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (password) KeyboardType.Password else if (numeric) KeyboardType.Decimal else KeyboardType.Text,
             autoCorrectEnabled = !password,

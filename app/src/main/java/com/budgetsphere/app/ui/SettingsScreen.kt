@@ -66,7 +66,8 @@ fun SettingsScreen(data: WorkspaceData, vm: AppViewModel, biometrics: Biometrics
         }
         item {
             SettingsGroup("Appearance", Icons.Outlined.Palette) {
-                Choice("Theme", prefs.theme, listOf("System", "Light", "Dark").map { it to it }) { vm.perform { vm.settings.set("theme", it) } }
+                Choice("Color theme", prefs.theme, listOf("System", "White", "Black", "Cream", "Green Blue").map { it to it }) { vm.perform { vm.settings.set("theme", it) } }
+                Text("Cream is warm and gentle. Green Blue is calm and fresh. Black is optimized for low-light use.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SwitchRow("Week starts on Monday", prefs.mondayFirst) { vm.perform { vm.settings.set("monday", it) } }
                 Choice("Date format", prefs.dateFormat, listOf("dd MMM yyyy", "yyyy-MM-dd", "MM/dd/yyyy").map { it to it }) { vm.perform { vm.settings.set("dateFormat", it) } }
             }

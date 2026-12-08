@@ -23,8 +23,19 @@ fun AuthScreen(vm: AppViewModel, biometrics: Biometrics) {
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var showConfirm by remember { mutableStateOf(false) }
+    var biometricAccount by remember { mutableStateOf<com.budgetsphere.app.domain.LocalAccount?>(null) }
     val busy by vm.busy.collectAsState()
     var submitted by remember { mutableStateOf(false) }
+    val validIdentifier = runCatching { Validation.identifier(identifier) }.getOrNull()
+    val biometricAvailability = remember(biometricAccount) { biometrics.availability() }
+    LaunchedEffect(validIdentifier, signup) {
+        biometricAccount =
+            if (!signup && validIdentifier != null)
+                vm.accounts.biometricAccount(validIdentifier)
+            else null
+    }
     val nameError = if (signup) validationError { Validation.name(name) } else null
     val identifierError = validationError { Validation.identifier(identifier) }
     val passwordError = validationError { if (signup) Validation.password(password) else require(password.isNotEmpty()) { "Enter your password" } }
@@ -43,14 +54,30 @@ fun AuthScreen(vm: AppViewModel, biometrics: Biometrics) {
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AuthMode("Log in", !signup) { signup = false; submitted = false }
-                        AuthMode("Sign up", signup) { signup = true; submitted = false }
+                        AuthMode("Log in", !signup) { signup = false; showPassword = false; showConfirm = false; submitted = false }
+                        AuthMode("Sign up", signup) { signup = true; showPassword = false; showConfirm = false; submitted = false }
                     }
                     if (signup) FormField("Full name", name, { name = it }, error = if (submitted) nameError else null)
                     FormField("Username or email", identifier, { identifier = it }, error = if (submitted) identifierError else null)
-                    FormField("Password", password, { password = it }, password = true, error = if (submitted) passwordError else null)
+                    FormField(
+                        "Password",
+                        password,
+                        { password = it },
+                        password = true,
+                        error = if (submitted) passwordError else null,
+                        passwordVisible = showPassword,
+                        onPasswordVisibilityChange = { showPassword = !showPassword },
+                    )
                     if (signup) {
-                        FormField("Confirm password", confirm, { confirm = it }, password = true, error = if (submitted) confirmError else null)
+                        FormField(
+                            "Confirm password",
+                            confirm,
+                            { confirm = it },
+                            password = true,
+                            error = if (submitted) confirmError else null,
+                            passwordVisible = showConfirm,
+                            onPasswordVisibilityChange = { showConfirm = !showConfirm },
+                        )
                         Text("Use at least 12 characters. This account stays on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Button(
@@ -65,18 +92,19 @@ fun AuthScreen(vm: AppViewModel, biometrics: Biometrics) {
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(vertical = 15.dp),
                     ) { Text(if (busy) "Please wait…" else if (signup) "Create account" else "Log in") }
-                    if (!signup) {
+                    if (!signup && biometricAccount != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) { HorizontalDivider(Modifier.weight(1f)); Text("  or  ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant); HorizontalDivider(Modifier.weight(1f)) }
                         FilledTonalButton(
-                            enabled = !busy,
+                            enabled = !busy && biometricAvailability == null,
                             onClick = {
                                 vm.perform {
-                                    val account = vm.accounts.biometricAccount(identifier) ?: error("Enter your username/email and enable biometrics after a password login.")
+                                    val account = biometricAccount ?: error("Enter the account identifier first.")
                                     biometrics.unlock(account, { decrypted -> vm.perform { vm.accounts.biometricLogin(account, decrypted) } }, { vm.notify(it) })
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Icon(Icons.Outlined.Fingerprint, null); Spacer(Modifier.width(8.dp)); Text("Unlock with biometrics") }
+                        ) { Icon(Icons.Outlined.Fingerprint, null); Spacer(Modifier.width(8.dp)); Text("Log in with biometrics") }
+                        biometricAvailability?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
             }
@@ -85,7 +113,7 @@ fun AuthScreen(vm: AppViewModel, biometrics: Biometrics) {
                 Spacer(Modifier.width(6.dp))
                 Text("Private by design · no cloud account", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = { signup = !signup; password = ""; confirm = ""; submitted = false }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            TextButton(onClick = { signup = !signup; password = ""; confirm = ""; showPassword = false; showConfirm = false; submitted = false }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text(if (signup) "Already have a local account? Log in" else "New here? Create local account")
             }
             Text("Keep an encrypted backup and its separate passphrase safe. Uninstalling or clearing app data removes local records.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

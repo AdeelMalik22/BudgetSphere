@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
 import com.budgetsphere.app.core.Biometrics
+import com.budgetsphere.app.core.cancelReminders
 import com.budgetsphere.app.data.*
 import com.budgetsphere.app.domain.*
 import java.security.MessageDigest

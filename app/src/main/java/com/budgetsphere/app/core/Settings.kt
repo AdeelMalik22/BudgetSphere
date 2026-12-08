@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.map
 private val Context.settingsStore by preferencesDataStore("settings")
 
 data class Preferences(
-    val theme: String = "System",
+    val theme: String = "Cream",
     val autoHide: Boolean = true,
     val screenshotProtection: Boolean = true,
     val mondayFirst: Boolean = true,
@@ -21,7 +21,7 @@ data class Preferences(
 )
 
 @Singleton
-class Settings @Inject constructor(@ApplicationContext private val context: Context) {
+class Settings @Inject constructor(@param:ApplicationContext private val context: Context) {
     private val store
         get() = context.settingsStore
 
@@ -30,7 +30,11 @@ class Settings @Inject constructor(@ApplicationContext private val context: Cont
             .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
             .map {
                 Preferences(
-                    it[stringPreferencesKey("theme")] ?: "System",
+                    when (it[stringPreferencesKey("theme")] ?: "Cream") {
+                        "Light" -> "White"
+                        "Dark" -> "Black"
+                        else -> it[stringPreferencesKey("theme")] ?: "Cream"
+                    },
                     it[booleanPreferencesKey("autoHide")] ?: true,
                     it[booleanPreferencesKey("screenshots")] ?: true,
                     it[booleanPreferencesKey("monday")] ?: true,
@@ -45,7 +49,16 @@ class Settings @Inject constructor(@ApplicationContext private val context: Cont
 
     suspend fun set(key: String, value: String) {
         require(key in listOf("theme", "dateFormat"))
-        store.edit { it[stringPreferencesKey(key)] = value }
+        store.edit {
+            it[stringPreferencesKey(key)] =
+                if (key == "theme") {
+                    when (value) {
+                        "Light" -> "White"
+                        "Dark" -> "Black"
+                        else -> value
+                    }
+                } else value
+        }
     }
 
     suspend fun restore(preferences: Preferences) {

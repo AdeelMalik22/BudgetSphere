@@ -384,7 +384,7 @@ constructor(
                 }
                 val prefs = root.getJSONObject("preferences")
                 val theme = text(prefs, "theme", 10)
-                require(theme in listOf("System", "Light", "Dark"))
+                require(theme in listOf("System", "White", "Black", "Cream", "Green Blue", "Light", "Dark"))
                 val format = text(prefs, "dateFormat", 30)
                 require(format in listOf("dd MMM yyyy", "yyyy-MM-dd", "MM/dd/yyyy"))
                 listOf("autoHide", "screenshots", "monday").forEach {
