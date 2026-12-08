@@ -26,7 +26,7 @@ import com.budgetsphere.app.domain.*
 import kotlinx.coroutines.flow.map
 
 @Composable
-fun SettingsScreen(data: WorkspaceData, vm: AppViewModel, biometrics: Biometrics, onNavigate: (String) -> Unit, onEnableBiometric: () -> Unit, onDeleteAccount: () -> Unit, onDeleteProfile: () -> Unit) {
+fun SettingsScreen(data: WorkspaceData, vm: AppViewModel, biometrics: Biometrics, hidden: Boolean, onNavigate: (String) -> Unit, onEnableBiometric: () -> Unit, onDeleteAccount: () -> Unit, onDeleteProfile: () -> Unit) {
     val prefs by vm.preferences.collectAsState()
     val account by vm.session.collectAsState()
     var change by remember { mutableStateOf(false) }
@@ -49,12 +49,12 @@ fun SettingsScreen(data: WorkspaceData, vm: AppViewModel, biometrics: Biometrics
                 Row(Modifier.padding(18.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Box(Modifier.size(46.dp).background(MaterialTheme.colorScheme.secondary, androidx.compose.foundation.shape.CircleShape), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.onSecondary) }
                     Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(account?.name ?: "", style = MaterialTheme.typography.titleMedium); Text(account?.identifier ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(if (hidden) "Private account" else account?.name ?: "", style = MaterialTheme.typography.titleMedium); Text(if (hidden) "Unlock to view account details" else account?.identifier ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     IconButton(onClick = { change = true }) { Icon(Icons.Outlined.Key, "Change password") }
                 }
             }
         }
-        item { SettingsGroup("Workspace", Icons.Outlined.Folder) { SettingsAction("Manage profiles & currency", data.workspace.profile.name, Icons.Outlined.SwapHoriz) { onNavigate("Profiles") }; SettingsAction("Categories", "Organize your spending labels", Icons.Outlined.Category) { onNavigate("Categories") } } }
+        item { SettingsGroup("Workspace", Icons.Outlined.Folder) { SettingsAction("Manage profiles & currency", if (hidden) "Private workspace" else data.workspace.profile.name, Icons.Outlined.SwapHoriz) { onNavigate("Profiles") }; SettingsAction("Categories", "Organize your spending labels", Icons.Outlined.Category) { onNavigate("Categories") } } }
         item {
             SettingsGroup("Security & privacy", Icons.Outlined.Shield) {
                 Text(biometrics.availability() ?: "Strong biometrics are available on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

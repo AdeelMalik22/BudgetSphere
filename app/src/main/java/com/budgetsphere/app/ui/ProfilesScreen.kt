@@ -18,7 +18,7 @@ import com.budgetsphere.app.domain.Validation
 import java.util.Currency
 
 @Composable
-fun ProfilesScreen(vm: AppViewModel, onSelected: () -> Unit) {
+fun ProfilesScreen(vm: AppViewModel, onSelected: () -> Unit, hidden: Boolean = false) {
     val profiles by vm.profiles.collectAsState()
     val busy by vm.busy.collectAsState()
     var edit by remember { mutableStateOf<Profile?>(null) }
@@ -31,14 +31,14 @@ fun ProfilesScreen(vm: AppViewModel, onSelected: () -> Unit) {
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).background(Color(profile.color), androidx.compose.foundation.shape.CircleShape), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(categoryIcon(profile.icon), null, tint = Color.White) }
+                        Box(Modifier.size(48.dp).background(if (hidden) MaterialTheme.colorScheme.surfaceVariant else Color(profile.color), androidx.compose.foundation.shape.CircleShape), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (hidden) Icons.Outlined.Lock else categoryIcon(profile.icon), null, tint = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else Color.White) }
                         Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(profile.name, style = MaterialTheme.typography.titleLarge); Text("${profile.currency} · ${profile.description.ifBlank { "Ready for a fresh plan" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(if (hidden) "Private workspace" else profile.name, style = MaterialTheme.typography.titleLarge); Text(if (hidden) "Unlock to view workspace details" else "${profile.currency} · ${profile.description.ifBlank { "Ready for a fresh plan" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(enabled = !busy, onClick = { vm.perform { vm.finance.select(profile.id); onSelected() } }) { Text("Open") }
-                        TextButton(onClick = { edit = profile; showForm = true }) { Text("Edit") }
-                        TextButton(onClick = { delete = profile }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                        TextButton(enabled = !hidden, onClick = { edit = profile; showForm = true }) { Text("Edit") }
+                        TextButton(enabled = !hidden, onClick = { delete = profile }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
@@ -46,7 +46,7 @@ fun ProfilesScreen(vm: AppViewModel, onSelected: () -> Unit) {
         item { OutlinedButton(enabled = !busy, onClick = { edit = null; showForm = true }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 14.dp)) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Create profile") } }
     }
     if (showForm) ProfileForm(edit, vm) { showForm = false }
-    delete?.let { profile -> ConfirmDialog("Delete ${profile.name}?", "All transactions, categories, budgets, and receipts in this workspace will be permanently deleted.", { delete = null }, { vm.perform("Workspace deleted") { vm.finance.deleteProfile(profile.id) }; delete = null }) }
+    delete?.let { profile -> ConfirmDialog("Delete workspace?", "All transactions, categories, budgets, and receipts in this workspace will be permanently deleted.", { delete = null }, { vm.perform("Workspace deleted") { vm.finance.deleteProfile(profile.id) }; delete = null }) }
 }
 
 @Composable

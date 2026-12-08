@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
@@ -68,6 +69,7 @@ private fun AccountWorkspace(
     portability: Portability,
 ) {
     val workspace by vm.workspace.collectAsStateWithLifecycle()
+    val hidden by vm.hidden.collectAsStateWithLifecycle()
     var manage by remember { mutableStateOf(false) }
     if (workspace == null || manage) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp)) {
@@ -77,7 +79,7 @@ private fun AccountWorkspace(
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = vm::logout) { Text("Log out") }
             }
-            Box(Modifier.weight(1f)) { ProfilesScreen(vm, { manage = false }) }
+            Box(Modifier.weight(1f)) { ProfilesScreen(vm, { manage = false }, hidden) }
         }
         return
     }
@@ -132,6 +134,7 @@ private fun WorkspaceNavigation(
 ) {
     val hidden by vm.hidden.collectAsStateWithLifecycle()
     val account by vm.session.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val profiles by vm.profiles.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
@@ -163,10 +166,10 @@ private fun WorkspaceNavigation(
                 title = {
                     Column {
                         Text(
-                            "Hello, ${account?.name?.substringBefore(' ')?:"there"}",
+                            if (hidden) "Private view" else "Hello, ${account?.name?.substringBefore(' ')?:"there"}",
                             style = MaterialTheme.typography.labelMedium,
                         )
-                        Text(data.workspace.profile.name)
+                        Text(if (hidden) "Private workspace" else data.workspace.profile.name)
                     }
                 },
                 navigationIcon = {
@@ -241,6 +244,7 @@ private fun WorkspaceNavigation(
                     data,
                     vm,
                     biometrics,
+                    hidden,
                     { if (it == "Profiles") manageProfiles() else nav.navigate(it) },
                     { enrollment = true },
                     { deletion = "account" },
@@ -345,7 +349,10 @@ private fun WorkspaceNavigation(
                 vm.perform("Data deleted") {
                     require(vm.accounts.verify(password.toCharArray())) { "Incorrect password" }
                     if (target == "profile") vm.finance.deleteProfile(data.workspace.scope.profile)
-                    else vm.finance.deleteCurrentAccount()
+                    else {
+                        vm.finance.deleteCurrentAccount()
+                        cancelReminders(context)
+                    }
                     deletion = ""
                 }
             },
