@@ -195,15 +195,13 @@ constructor(
                     }
                 require(accounts.requireAccount().id == account)
                 val plain = json.toString().toByteArray(Charsets.UTF_8)
-                val encrypted =
-                    try {
-                        BackupCipher().encrypt(plain, password)
-                    } finally {
-                        plain.fill(0)
+                try {
+                    context.contentResolver.openOutputStream(uri, "wt").use {
+                        requireNotNull(it) { "Cannot open backup destination" }
+                        BackupCipher().encryptTo(plain, it, password)
                     }
-                context.contentResolver.openOutputStream(uri, "wt").use {
-                    requireNotNull(it) { "Cannot open backup destination" }
-                    it.write(encrypted)
+                } finally {
+                    plain.fill(0)
                 }
             } finally {
                 password.fill('\u0000')
@@ -238,33 +236,19 @@ constructor(
             val staged = mutableListOf<File>()
             try {
                 require(accounts.requireAccount().id == account)
-                val encrypted =
+                val plainFile = File.createTempFile("restore-", ".json", context.cacheDir)
+                try {
                     context.contentResolver.openInputStream(uri).use { input ->
                         requireNotNull(input)
-                        val out = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        while (true) {
-                            val n = input.read(buffer)
-                            if (n < 0) break
-                            require(out.size() + n <= BackupCipher.MAX_BYTES + 72) {
-                                "Backup is too large"
+                        plainFile.outputStream().use { output ->
+                            try {
+                                BackupCipher().decryptTo(input, output, password)
+                            } catch (_: javax.crypto.AEADBadTagException) {
+                                error("Incorrect backup passphrase or damaged backup")
                             }
-                            out.write(buffer, 0, n)
                         }
-                        out.toByteArray()
                     }
-                val plain =
-                    try {
-                        BackupCipher().decrypt(encrypted, password)
-                    } catch (_: javax.crypto.AEADBadTagException) {
-                        error("Incorrect backup passphrase or damaged backup")
-                    }
-                val root =
-                    try {
-                        JSONObject(String(plain, Charsets.UTF_8))
-                    } finally {
-                        plain.fill(0)
-                    }
+                    val root = JSONObject(plainFile.readText(Charsets.UTF_8))
                 require(
                     root.getString("format") == "BudgetSphere account backup" &&
                         integer(root, "version") == 1L
@@ -425,11 +409,14 @@ constructor(
                 staged
                     .clear() // Database now owns these files. Existing profiles were never
                              // replaced.
-                try {
-                    settings.restore(restoredPreferences)
-                    "Backup restored into new profiles"
-                } catch (_: java.io.IOException) {
-                    "Profiles restored. Appearance/privacy preferences could not be restored; check Settings."
+                    try {
+                        settings.restore(restoredPreferences)
+                        "Backup restored into new profiles"
+                    } catch (_: java.io.IOException) {
+                        "Profiles restored. Appearance/privacy preferences could not be restored; check Settings."
+                    }
+                } finally {
+                    plainFile.delete()
                 }
             } finally {
                 password.fill('\u0000')

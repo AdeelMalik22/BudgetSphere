@@ -246,6 +246,11 @@ interface FinanceDao {
     suspend fun transaction(account: String, profile: String, id: String): TransactionEntity?
 
     @Query(
+        "SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE accountId=:account AND profileId=:profile AND id != :exclude"
+    )
+    suspend fun totalAmount(account: String, profile: String, exclude: String): Long
+
+    @Query(
         "SELECT COALESCE(SUM(CASE WHEN kind='INCOME' THEN amount ELSE 0 END),0) AS income, COALESCE(SUM(CASE WHEN kind='EXPENSE' THEN amount ELSE 0 END),0) AS expense FROM transactions WHERE accountId=:account AND profileId=:profile AND date BETWEEN :start AND :end"
     )
     fun summary(account: String, profile: String, start: Long, end: Long): Flow<Summary>

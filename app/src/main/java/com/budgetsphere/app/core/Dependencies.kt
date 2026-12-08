@@ -17,7 +17,9 @@ object Dependencies {
     @Provides
     @Singleton
     fun database(@ApplicationContext context: Context): BudgetDatabase =
-        Room.databaseBuilder(context, BudgetDatabase::class.java, "budgetsphere.db").build()
+        Room.databaseBuilder(context, BudgetDatabase::class.java, "budgetsphere.db")
+            .setJournalMode(androidx.room.RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .build()
 
     @Provides fun dao(db: BudgetDatabase) = db.dao()
 

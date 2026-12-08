@@ -187,10 +187,9 @@ constructor(
                 )
             db.withTransaction {
                 // Bound the total to preserve SQLite INTEGER SUM precision for the entire profile.
-                val existing =
-                    dao.transactionList(scope.account, scope.profile).filter { it.id != tx.id }
+                val existing = dao.totalAmount(scope.account, scope.profile, tx.id)
                 require(
-                    Money.sum(existing.map { it.amount } + tx.amount) <= 1_000_000_000_000_000_000L
+                    existing <= 1_000_000_000_000_000_000L - tx.amount
                 ) {
                     "Profile total is too large"
                 }
