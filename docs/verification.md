@@ -15,7 +15,7 @@ source tools/cloud-env.sh   # this prepared cloud machine only
 | --- | --- |
 | Debug APK assembly | Passed in the current cloud machine |
 | JVM/Robolectric tests | 23 passed, 0 failed, 0 errors, 0 skipped |
-| Android lint | Passed with 0 errors, 8 warnings, and 2 hints |
+| Android lint | Passed with 0 errors, 25 warnings, and 2 hints |
 | Instrumentation APK assembly | Passed |
 | Connected Android instrumentation execution | Not run: adb requires `/home/agent/.android`, but the machine root filesystem is read-only even after a filesystem permission grant |
 | Physical biometrics/camera/notification/SAF/OEM checks | Not run; require an Android device or a functioning emulator/adb host |
@@ -24,7 +24,7 @@ source tools/cloud-env.sh   # this prepared cloud machine only
 
 The reusable `tools/cloud-setup.sh` was executed successfully against this environment, including SDK prerequisites, trust/proxy configuration, APK assembly, tests, lint, and instrumentation APK assembly. This verifies refresh/reuse in the current instance, not restoration into a fresh published task.
 
-Lint advisories include five available dependency updates, the legacy `fullBackupContent` recommendation (`allowBackup=false` already disables automatic backup), an unnecessary API-26 resource qualifier, a KTX helper suggestion, and two state-boxing hints. No lint errors were suppressed or baselined.
+Lint advisories are dependency-update notices plus the legacy `fullBackupContent` recommendation (`allowBackup=false` already disables automatic backup), an unnecessary API-26 resource qualifier, a KTX helper suggestion, two Compose modifier-order warnings, and two state-boxing hints. No lint errors were suppressed or baselined.
 
 ## What the tests exercise
 
@@ -53,7 +53,7 @@ Run `./gradlew connectedDebugAndroidTest` on a working Android host, then manual
 5. CSV/JSON and encrypted backup/restore with actual Storage Access Framework providers, wrong passphrases, truncated files, and failed writes.
 6. Notification permission denial, opt-in reminders, Android scheduling delays, and hidden notification content.
 7. TalkBack semantics, large fonts, contrast, small/tablet/landscape layouts, keyboard behavior, and reduced-motion settings.
-8. Large transaction histories/receipt collections and backup memory use on low-memory devices. Version 1 backups use a bounded in-memory format; they are not a streaming archive.
+8. Large transaction histories/receipt collections and backup memory use on low-memory devices. Version 1 still builds a bounded JSON payload in memory, but envelope encryption/decryption streams so ciphertext and plaintext are not held together.
 
 ## Limits and release gate
 

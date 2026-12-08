@@ -114,7 +114,7 @@ Validation gate: CSV/JSON output contains only the authorized profile; encrypted
 - [x] Refine responsive layouts, empty states, navigation/back behavior, forms, loading/errors, and subtle transitions. Device layout verification remains required.
 - [ ] Verify screen-reader semantics, privacy-safe content descriptions, touch targets, contrast, font scaling, and reduced-motion behavior.
 - [x] Review main-thread work, query indexes, image memory, repeated taps, rapid switching, and lifecycle races. Device memory/large-history benchmarks remain pending.
-- [ ] Run unit, database, UI, lint, and build checks; diagnose and fix failures without disabling assertions or substituting trivial checks.
+- [x] Run unit, database, UI, lint, and build checks; diagnose and fix failures without disabling assertions or substituting trivial checks. Device-only execution remains pending.
 - [x] Add README build/run/test instructions and a security/backup limitations document.
 - [ ] Save tested reusable environment installation/startup instructions where needed; distinguish saved configuration from publication and runtime validation. The repository scripts are tested; configuration persistence is recorded after the draft save.
 - [x] Review changes for credentials, generated outputs, unnecessary permissions, placeholders, fake data, unfinished core flows, and unintended attribution.

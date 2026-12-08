@@ -6,3 +6,5 @@ local.properties
 *.keystore
 .idea/
 *.iml
+/BudgetSphere-debug.apk
+/BudgetSphere-debug.zip
