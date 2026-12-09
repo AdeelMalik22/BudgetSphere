@@ -32,7 +32,7 @@ fun BudgetsScreen(data: WorkspaceData, vm: AppViewModel, hidden: Boolean) {
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Box(Modifier.size(38.dp).background(MaterialTheme.colorScheme.primaryContainer, androidx.compose.foundation.shape.CircleShape), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(categoryIcon(category?.icon ?: "Home"), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
+                        Box(Modifier.size(38.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(categoryIcon(category?.icon ?: "Home"), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(if (hidden) "Private budget" else category?.name ?: "Overall monthly budget", style = MaterialTheme.typography.titleMedium)

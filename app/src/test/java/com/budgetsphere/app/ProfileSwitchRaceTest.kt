@@ -35,6 +35,7 @@ class ProfileSwitchRaceTest {
         var collector: Job? = null
         try {
             val privacy = PrivacyManager()
+            privacy.setProtectionEnabled(true)
             val accounts = AccountRepository(db.dao(), PasswordHasher(), privacy)
             val settings = Settings(context)
             accounts.signup(

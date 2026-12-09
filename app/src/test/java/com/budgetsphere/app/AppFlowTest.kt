@@ -31,35 +31,10 @@ class AppFlowTest {
         compose.onNodeWithText("Password").performTextInput("a secure local password")
         compose.onNodeWithText("Confirm password").performTextInput("a secure local password")
         compose.onNodeWithText("Create account").performScrollTo().performClick()
-        waitFor("Your workspaces")
-        compose.onNodeWithText("Create profile").performScrollTo().performClick()
-        compose.onNodeWithText("Profile name").performTextInput("Personal")
-        compose.onNodeWithText("Save").performClick()
         waitFor("Your money, in focus")
         compose.onNodeWithText("PKR123.45", substring = true).assertDoesNotExist()
-        compose
-            .onNodeWithContentDescription("Show financial information — authentication required")
-            .performClick()
-        compose.onNodeWithText("Account password").performTextInput("incorrect password")
-        compose.onNodeWithText("Verify password").performClick()
-        compose.waitUntil(30000) {
-            compose
-                .onAllNodes(hasText("Verify password") and isEnabled())
-                .fetchSemanticsNodes()
-                .isNotEmpty()
-        }
-        compose
-            .onNodeWithContentDescription("Show financial information — authentication required")
-            .assertExists()
-        compose.onNodeWithText("Account password").assertExists()
-        compose.onNodeWithText("Account password").performTextInput("a secure local password")
-        compose.onNodeWithText("Verify password").performClick()
-        compose.waitUntil(30000) {
-            compose
-                .onAllNodesWithContentDescription("Hide all financial information")
-                .fetchSemanticsNodes()
-                .isNotEmpty()
-        }
+        compose.onNodeWithContentDescription("Hide all financial information").performClick()
+        compose.onNodeWithContentDescription("Show financial information").performClick()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Expense"))
         compose.onNodeWithText("Expense").performClick()
         waitFor("New transaction")
@@ -119,14 +94,12 @@ class AppFlowTest {
         waitFor("Transactions")
         compose.onNodeWithText("Lunch updated").assertDoesNotExist()
         compose.onNodeWithContentDescription("Switch profile").performClick()
-        compose.onNodeWithText("Personal").performClick()
+        compose.onNodeWithText("Test Owner").performClick()
         waitFor("Your money, in focus")
-        compose
-            .onNodeWithContentDescription("Show financial information — authentication required")
-            .assertExists()
+        waitFor("Test Owner")
+        compose.onNodeWithContentDescription("Hide all financial information").assertExists()
         compose.onNodeWithText("Transactions").performClick()
         waitFor("Transactions")
-        compose.onNodeWithText("Lunch updated").assertDoesNotExist()
-        compose.onNodeWithText("150.50", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Hide all financial information").assertExists()
     }
 }

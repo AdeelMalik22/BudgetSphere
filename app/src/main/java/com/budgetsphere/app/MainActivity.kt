@@ -68,7 +68,6 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         // Recents must never capture financial content, even when user screenshots are enabled.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        if (vm.preferences.value.autoHide) vm.privacy.hide()
         super.onStop()
     }
 

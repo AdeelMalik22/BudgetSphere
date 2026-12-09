@@ -68,6 +68,7 @@ data class DateRange(val start: Long, val end: Long) {
             today: LocalDate = LocalDate.now(),
         ): DateRange =
             when (name) {
+                "Today" -> DateRange(today.toEpochDay(), today.toEpochDay())
                 "Week" -> {
                     val offset =
                         if (firstMonday) today.dayOfWeek.value - 1 else today.dayOfWeek.value % 7

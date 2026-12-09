@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -21,7 +23,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun Dashboard(data: WorkspaceData, vm: AppViewModel, hidden: Boolean, onAdd: (String) -> Unit, onOpen: (String) -> Unit, onNavigate: (String) -> Unit) {
+fun Dashboard(data: WorkspaceData, vm: AppViewModel, hidden: Boolean, onAdd: (String) -> Unit, onOpen: (String) -> Unit, onNavigate: (String) -> Unit, onTogglePrivacy: () -> Unit) {
     val currency = data.workspace.profile.currency
     val prefs by vm.preferences.collectAsState()
     var period by remember { mutableStateOf("Month") }
@@ -49,7 +51,7 @@ fun Dashboard(data: WorkspaceData, vm: AppViewModel, hidden: Boolean, onAdd: (St
                 subtitle = "Small decisions add up to a clearer life.",
             )
         }
-        item { BalanceHero(totals, currency, hidden) }
+        item { BalanceHero(totals, currency, hidden, onTogglePrivacy) }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilledTonalButton(onClick = { onAdd("EXPENSE") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 14.dp)) {
@@ -118,7 +120,7 @@ fun Dashboard(data: WorkspaceData, vm: AppViewModel, hidden: Boolean, onAdd: (St
 }
 
 @Composable
-private fun BalanceHero(totals: Totals, currency: String, hidden: Boolean) {
+private fun BalanceHero(totals: Totals, currency: String, hidden: Boolean, onTogglePrivacy: () -> Unit) {
     val hero = MaterialTheme.colorScheme.primaryContainer
     val heroText = MaterialTheme.colorScheme.onPrimaryContainer
     Surface(
@@ -135,8 +137,8 @@ private fun BalanceHero(totals: Totals, currency: String, hidden: Boolean) {
                         Text("Available balance", style = MaterialTheme.typography.labelLarge, color = heroText.copy(.72f))
                         MoneyText(totals.balance, currency, hidden, true)
                     }
-                    Box(Modifier.size(44.dp).background(heroText.copy(.12f), MaterialTheme.shapes.small), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                        Icon(Icons.Outlined.AccountBalanceWallet, null, tint = heroText)
+                    IconButton(onClick = onTogglePrivacy) {
+                        Icon(if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, if (hidden) "Show available balance" else "Hide available balance", tint = heroText)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -184,7 +186,7 @@ private fun CategoryChart(data: WorkspaceData, range: DateRange, hidden: Boolean
             val category = data.categories.find { it.id == id }
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Box(Modifier.size(30.dp).background(Color(category?.color ?: 0xFF1F9D78), CircleShape), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(categoryIcon(category?.icon ?: "Category"), null, tint = Color.White, modifier = Modifier.size(17.dp)) }
+                    Box(Modifier.size(30.dp).background(Color(category?.color ?: 0xFF1F9D78), MaterialTheme.shapes.small), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(categoryIcon(category?.icon ?: "Category"), null, tint = Color.White, modifier = Modifier.size(17.dp)) }
                     Spacer(Modifier.width(10.dp))
                     Text(category?.name ?: "Category", Modifier.weight(1f))
                     MoneyText(amount, data.workspace.profile.currency, false)
@@ -206,8 +208,17 @@ fun AnalyticsScreen(data: WorkspaceData, vm: AppViewModel, hidden: Boolean) {
     val report by produceState<FinancialReport?>(null, data.ledger, range.getOrNull()) { value = range.getOrNull()?.let { selected -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { data.ledger.report(selected) } } }
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = PaddingValues(20.dp, 18.dp, 20.dp, 36.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item { ScreenHeader(eyebrow = "Insights", title = "Analytics", subtitle = "Understand the patterns behind your spending.") }
-        item { SingleChoiceRow(listOf("Week", "Month", "Last month", "Year", "Custom"), period) { period = it } }
-        if (period == "Custom") item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { FormField("Start", start, { start = it }, modifier = Modifier.weight(1f)); FormField("End", end, { end = it }, modifier = Modifier.weight(1f)) } }
+        item {
+            SectionCard("Time range") {
+                AnalyticsPeriodSelector(period) { period = it }
+                if (period == "Custom") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FormField("Start", start, { start = it }, modifier = Modifier.weight(1f))
+                        FormField("End", end, { end = it }, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
         if (range.isFailure) item { Text("Enter a valid date range.", color = MaterialTheme.colorScheme.error) }
         else {
             val income = report?.totals?.income ?: 0
@@ -229,6 +240,22 @@ fun AnalyticsScreen(data: WorkspaceData, vm: AppViewModel, hidden: Boolean) {
                     if (data.budgets.none { it.month == month }) Text("No budgets set for this month.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AnalyticsPeriodSelector(selected: String, onSelected: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf("Today", "Week", "Month", "Last month", "Year", "Custom").forEach { period ->
+            FilterChip(
+                selected = selected == period,
+                onClick = { onSelected(period) },
+                label = { Text(period) },
+            )
         }
     }
 }

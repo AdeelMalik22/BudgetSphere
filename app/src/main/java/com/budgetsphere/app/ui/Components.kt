@@ -2,7 +2,6 @@ package com.budgetsphere.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -82,7 +81,7 @@ fun MoneyText(amount: Long, currency: String, hidden: Boolean, large: Boolean = 
 }
 
 @Composable
-fun FormField(label: String, value: String, onChange: (String) -> Unit, password: Boolean = false, numeric: Boolean = false, multiline: Boolean = false, error: String? = null, modifier: Modifier = Modifier, passwordVisible: Boolean = false, onPasswordVisibilityChange: (() -> Unit)? = null) {
+fun FormField(label: String, value: String, onChange: (String) -> Unit, password: Boolean = false, numeric: Boolean = false, pin: Boolean = false, multiline: Boolean = false, error: String? = null, modifier: Modifier = Modifier, passwordVisible: Boolean = false, onPasswordVisibilityChange: (() -> Unit)? = null) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -109,7 +108,7 @@ fun FormField(label: String, value: String, onChange: (String) -> Unit, password
             }
         } else null,
         keyboardOptions = KeyboardOptions(
-            keyboardType = if (password) KeyboardType.Password else if (numeric) KeyboardType.Decimal else KeyboardType.Text,
+            keyboardType = if (pin) KeyboardType.NumberPassword else if (password) KeyboardType.Password else if (numeric) KeyboardType.Decimal else KeyboardType.Text,
             autoCorrectEnabled = !password,
         ),
     )
@@ -154,7 +153,7 @@ fun MetricTile(label: String, amount: Long, currency: String, hidden: Boolean, t
 
 @Composable
 fun StatusPill(text: String, color: Color = MaterialTheme.colorScheme.primary, icon: ImageVector? = null) {
-    Row(Modifier.clip(CircleShape).background(color.copy(alpha = .12f)).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(Modifier.clip(MaterialTheme.shapes.small).background(color.copy(alpha = .12f)).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         icon?.let { Icon(it, null, modifier = Modifier.size(14.dp), tint = color) }
         Text(text, style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.SemiBold)
     }
@@ -163,7 +162,7 @@ fun StatusPill(text: String, color: Color = MaterialTheme.colorScheme.primary, i
 @Composable
 fun EmptyState(title: String, body: String, icon: ImageVector = Icons.Outlined.AutoAwesome) {
     Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(54.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) }
+        Box(Modifier.size(54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) }
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }

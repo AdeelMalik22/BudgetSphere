@@ -38,7 +38,6 @@ constructor(
         synchronized(selectionLock) {
             selectionGeneration++
             _workspace.value = null
-            privacy.bind(null)
             selectionGeneration
         }
 

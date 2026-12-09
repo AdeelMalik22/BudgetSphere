@@ -14,7 +14,7 @@ private val Context.settingsStore by preferencesDataStore("settings")
 
 data class Preferences(
     val theme: String = "Cream",
-    val autoHide: Boolean = true,
+    val autoHide: Boolean = false,
     val screenshotProtection: Boolean = true,
     val mondayFirst: Boolean = true,
     val dateFormat: String = "dd MMM yyyy",
@@ -35,7 +35,7 @@ class Settings @Inject constructor(@param:ApplicationContext private val context
                         "Dark" -> "Black"
                         else -> it[stringPreferencesKey("theme")] ?: "Cream"
                     },
-                    it[booleanPreferencesKey("autoHide")] ?: true,
+                    it[booleanPreferencesKey("autoHide")] ?: false,
                     it[booleanPreferencesKey("screenshots")] ?: true,
                     it[booleanPreferencesKey("monday")] ?: true,
                     it[stringPreferencesKey("dateFormat")] ?: "dd MMM yyyy",

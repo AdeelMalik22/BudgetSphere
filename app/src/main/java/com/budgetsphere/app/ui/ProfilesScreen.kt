@@ -31,7 +31,7 @@ fun ProfilesScreen(vm: AppViewModel, onSelected: () -> Unit, hidden: Boolean = f
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).background(if (hidden) MaterialTheme.colorScheme.surfaceVariant else Color(profile.color), androidx.compose.foundation.shape.CircleShape), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (hidden) Icons.Outlined.Lock else categoryIcon(profile.icon), null, tint = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else Color.White) }
+                        Box(Modifier.size(48.dp).background(if (hidden) MaterialTheme.colorScheme.surfaceVariant else Color(profile.color), MaterialTheme.shapes.small), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (hidden) Icons.Outlined.Lock else categoryIcon(profile.icon), null, tint = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else Color.White) }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(if (hidden) "Private workspace" else profile.name, style = MaterialTheme.typography.titleLarge); Text(if (hidden) "Unlock to view workspace details" else "${profile.currency} · ${profile.description.ifBlank { "Ready for a fresh plan" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }

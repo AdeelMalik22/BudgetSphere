@@ -135,6 +135,7 @@ private fun WorkspaceNavigation(
 ) {
     val hidden by vm.hidden.collectAsStateWithLifecycle()
     val account by vm.session.collectAsStateWithLifecycle()
+    val privacyPin by vm.privacyPin.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val profiles by vm.profiles.collectAsStateWithLifecycle()
     val nav = rememberNavController()
@@ -159,6 +160,15 @@ private fun WorkspaceNavigation(
             launchSingleTop = true
             restoreState = true
         }
+    }
+    fun togglePrivacy() {
+        if (!hidden) {
+            vm.privacy.hide()
+            return
+        }
+        challenge = vm.privacy.challenge()
+        if (privacyPin.enabled) reveal = true
+        else vm.revealWithoutPin(data.workspace.scope, challenge) {}
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -198,8 +208,8 @@ private fun WorkspaceNavigation(
                             )
                         }
                     }
-                    IconButton(onClick = { if (hidden) { challenge = vm.privacy.challenge(); reveal = true } else vm.privacy.hide() }) {
-                        Icon(if (hidden) Icons.Outlined.Lock else Icons.Outlined.Visibility, if (hidden) "Show financial information — authentication required" else "Hide all financial information")
+                    IconButton(onClick = ::togglePrivacy) {
+                        Icon(if (hidden) Icons.Outlined.Lock else Icons.Outlined.Visibility, if (hidden) "Show financial information" else "Hide all financial information")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -227,6 +237,7 @@ private fun WorkspaceNavigation(
                     { kind -> nav.navigate("add/$kind") },
                     { id -> nav.navigate("transaction/$id") },
                     ::navigate,
+                    ::togglePrivacy,
                 )
             }
             composable("Transactions") {
@@ -284,11 +295,11 @@ private fun WorkspaceNavigation(
         }
     }
     if (reveal)
-        PasswordGate(
-            "Reveal financial information",
+        PrivacyPinGate(
+            privacyPin,
             vm,
             { reveal = false },
-            { password -> vm.reveal(password, data.workspace.scope, challenge) { reveal = false } },
+            { pin -> vm.revealWithPin(pin, data.workspace.scope, challenge) { reveal = false } },
             biometricAction =
                 if (account?.biometricCipher != null && biometrics.availability() == null) {
                     {

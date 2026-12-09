@@ -23,6 +23,7 @@ import androidx.work.WorkManager
 import com.budgetsphere.app.core.*
 import com.budgetsphere.app.data.*
 import com.budgetsphere.app.domain.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
 
 @Composable
@@ -31,7 +32,10 @@ fun SettingsScreen(data: WorkspaceData, vm: AppViewModel, biometrics: Biometrics
     val account by vm.session.collectAsState()
     var change by remember { mutableStateOf(false) }
     var logout by remember { mutableStateOf(false) }
+    var pinSetup by remember { mutableStateOf(false) }
+    var pinDisable by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val privacyPin by vm.privacyPin.collectAsStateWithLifecycle()
     var requestedMonthly by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) scheduleReminder(context, requestedMonthly, true) else vm.notify("Notifications were not enabled. You can change this in Android settings.") }
     val dailyFlow = remember { WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow("daily-expense").map { list -> list.any { !it.state.isFinished } } }
@@ -47,7 +51,7 @@ fun SettingsScreen(data: WorkspaceData, vm: AppViewModel, biometrics: Biometrics
         item {
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
                 Row(Modifier.padding(18.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp).background(MaterialTheme.colorScheme.secondary, androidx.compose.foundation.shape.CircleShape), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.onSecondary) }
+                    Box(Modifier.size(46.dp).background(MaterialTheme.colorScheme.secondary, MaterialTheme.shapes.small), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.onSecondary) }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(if (hidden) "Private account" else account?.name ?: "", style = MaterialTheme.typography.titleMedium); Text(if (hidden) "Unlock to view account details" else account?.identifier ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     IconButton(onClick = { change = true }) { Icon(Icons.Outlined.Key, "Change password") }
@@ -59,9 +63,9 @@ fun SettingsScreen(data: WorkspaceData, vm: AppViewModel, biometrics: Biometrics
             SettingsGroup("Security & privacy", Icons.Outlined.Shield) {
                 Text(biometrics.availability() ?: "Strong biometrics are available on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SwitchRow("Biometric unlock", account?.biometricCipher != null) { enabled -> if (enabled) onEnableBiometric() else vm.perform("Biometrics disabled") { account?.let { biometrics.remove(it.id) }; vm.accounts.disableBiometric() } }
-                SwitchRow("Hide values on background", prefs.autoHide) { vm.perform { vm.settings.set("autoHide", it) } }
+                SwitchRow("Protect financial details with PIN", privacyPin.enabled) { enabled -> if (enabled) pinSetup = true else pinDisable = true }
                 SwitchRow("Screenshot protection", prefs.screenshotProtection) { vm.perform { vm.settings.set("screenshots", it) } }
-                Text("Values are hidden after login and profile changes. Reveal always requires authentication.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (privacyPin.enabled) "Unlock once with your PIN and keep working until you log out or close the app. Forgot it? Use your recovery answer." else "Financial details stay visible. Enable a 4-digit PIN whenever you want a private view.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -90,6 +94,8 @@ fun SettingsScreen(data: WorkspaceData, vm: AppViewModel, biometrics: Biometrics
         item { TextButton(onClick = { logout = true }, modifier = Modifier.fillMaxWidth()) { Text("Log out") } }
     }
     if (change) ChangePassword(vm, biometrics) { change = false }
+    if (pinSetup) PrivacyPinSetupDialog(vm) { pinSetup = false }
+    if (pinDisable) PrivacyPinDisableDialog(vm) { pinDisable = false }
     if (logout) AlertDialog(onDismissRequest = { logout = false }, title = { Text("Log out?") }, text = { Text("Authentication will be required to access this account again.") }, confirmButton = { TextButton(onClick = { vm.logout(); logout = false }) { Text("Log out") } }, dismissButton = { TextButton(onClick = { logout = false }) { Text("Cancel") } })
 }
 

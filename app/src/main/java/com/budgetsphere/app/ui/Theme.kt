@@ -192,11 +192,11 @@ fun BudgetSphereTheme(
         colorScheme = baseColors.copy(primary = primary),
         typography = Typography().withBudgetSphereScale(),
         shapes = Shapes(
-            extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10),
-            small = androidx.compose.foundation.shape.RoundedCornerShape(12),
-            medium = androidx.compose.foundation.shape.RoundedCornerShape(18),
-            large = androidx.compose.foundation.shape.RoundedCornerShape(24),
-            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(30),
+            extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(0),
+            small = androidx.compose.foundation.shape.RoundedCornerShape(0),
+            medium = androidx.compose.foundation.shape.RoundedCornerShape(0),
+            large = androidx.compose.foundation.shape.RoundedCornerShape(0),
+            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(0),
         ),
         content = content,
     )
