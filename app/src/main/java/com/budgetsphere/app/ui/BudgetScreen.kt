@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.budgetsphere.app.data.*
 import com.budgetsphere.app.domain.*
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun BudgetsScreen(data: WorkspaceData, vm: AppViewModel, hidden: Boolean) {
@@ -22,23 +23,37 @@ fun BudgetsScreen(data: WorkspaceData, vm: AppViewModel, hidden: Boolean) {
     var edit by remember { mutableStateOf<Budget?>(null) }
     var delete by remember { mutableStateOf<Budget?>(null) }
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = PaddingValues(20.dp, 18.dp, 20.dp, 36.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { ScreenHeader(eyebrow = "Planning", title = "Budgets", subtitle = "Give your future spending a little shape.", action = { FilledTonalButton(enabled = !hidden, onClick = { edit = null; form = true }) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text("Create budget") } }) }
-        item { PrivacyNotice(hidden) }
-        if (data.budgets.isEmpty()) item { EmptyState("Make room for what matters", "Set an overall plan or a limit for a category.", Icons.Outlined.AccountBalanceWallet) }
+        item {
+            ScreenHeader("Budgets") {
+                Button(
+                    enabled = !hidden,
+                    onClick = { edit = null; form = true },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    shape = MaterialTheme.shapes.small,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Icon(Icons.Outlined.Add, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Create budget")
+                }
+            }
+        }
+        if (hidden) item { PrivacyNotice(true) }
+        if (data.budgets.isEmpty()) item { EmptyState("No budgets yet", "Create an overall monthly limit or a limit for a category.", Icons.Outlined.AccountBalanceWallet) }
         items(data.budgets, key = { it.id }) { budget ->
             val month = YearMonth.parse(budget.month)
             val spent = data.ledger.spending(month, budget.categoryId)
             val category = budget.categoryId?.let { id -> data.categories.find { it.id == id } }
-            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
+            Panel {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Box(Modifier.size(38.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(categoryIcon(category?.icon ?: "Home"), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
+                        IconTile(if (hidden) Icons.Outlined.Lock else categoryIcon(category?.icon ?: "Home"), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(if (hidden) "Private budget" else category?.name ?: "Overall monthly budget", style = MaterialTheme.typography.titleMedium)
-                            Text(if (hidden) "Private month" else budget.month, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (hidden) "Private month" else month.format(DateTimeFormatter.ofPattern("MMMM uuuu")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (!hidden) Text(if (spent > budget.amount) "Over" else "On track", style = MaterialTheme.typography.labelMedium, color = if (spent > budget.amount) Coral else Emerald)
+                        if (!hidden) Text(if (spent > budget.amount) "Over limit" else "On track", style = MaterialTheme.typography.labelMedium, color = if (spent > budget.amount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Text("Spent", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); MoneyText(spent, data.workspace.profile.currency, hidden) }
@@ -48,7 +63,16 @@ fun BudgetsScreen(data: WorkspaceData, vm: AppViewModel, hidden: Boolean) {
                         Text("Remaining", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         MoneyText(remaining(budget.amount, spent), data.workspace.profile.currency, hidden)
                     }
-                    if (!hidden) LinearProgressIndicator(progress = { (spent.toDouble() / budget.amount).coerceIn(0.0, 1.0).toFloat() }, modifier = Modifier.fillMaxWidth(), color = if (spent > budget.amount) Coral else Emerald, trackColor = MaterialTheme.colorScheme.surfaceVariant)
+                    if (!hidden) {
+                        LinearProgressIndicator(
+                            progress = { (spent.toDouble() / budget.amount).coerceIn(0.0, 1.0).toFloat() },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = if (spent > budget.amount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            gapSize = 0.dp,
+                            drawStopIndicator = {},
+                        )
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(enabled = !hidden, onClick = { edit = budget; form = true }) { Text("Edit") }
                         TextButton(onClick = { delete = budget }) { Text("Delete", color = MaterialTheme.colorScheme.error) }

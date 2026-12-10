@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -18,32 +19,45 @@ import com.budgetsphere.app.domain.Validation
 import java.util.Currency
 
 @Composable
-fun ProfilesScreen(vm: AppViewModel, onSelected: () -> Unit, hidden: Boolean = false) {
+fun ProfilesScreen(vm: AppViewModel, onSelected: () -> Unit, hidden: Boolean) {
     val profiles by vm.profiles.collectAsState()
     val busy by vm.busy.collectAsState()
-    var edit by remember { mutableStateOf<Profile?>(null) }
-    var showForm by remember { mutableStateOf(false) }
-    var delete by remember { mutableStateOf<Profile?>(null) }
+    var edit by remember(hidden) { mutableStateOf<Profile?>(null) }
+    var showForm by remember(hidden) { mutableStateOf(false) }
+    var delete by remember(hidden) { mutableStateOf<Profile?>(null) }
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = PaddingValues(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { ScreenHeader(eyebrow = "Your account", title = "Your workspaces", subtitle = "Separate budgets, one private account.", action = { FilledTonalIconButton(enabled = !busy, onClick = { edit = null; showForm = true }) { Icon(Icons.Outlined.Add, "Create profile") } }) }
-        if (profiles.isEmpty()) item { EmptyState("Create your first workspace", "Start with Personal, Family, or a workspace of your own.", Icons.Outlined.Person) }
+        item { ScreenHeader(title = "Your workspaces", action = { FilledIconButton(enabled = !busy, onClick = { edit = null; showForm = true }) { Icon(Icons.Outlined.Add, "Create profile") } }) }
+        if (profiles.isEmpty()) item { EmptyState("Create your first workspace", "Choose a name and currency for your transactions.", Icons.Outlined.Person) }
         items(profiles, key = { it.id }) { profile ->
-            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).background(if (hidden) MaterialTheme.colorScheme.surfaceVariant else Color(profile.color), MaterialTheme.shapes.small), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (hidden) Icons.Outlined.Lock else categoryIcon(profile.icon), null, tint = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else Color.White) }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(if (hidden) "Private workspace" else profile.name, style = MaterialTheme.typography.titleLarge); Text(if (hidden) "Unlock to view workspace details" else "${profile.currency} · ${profile.description.ifBlank { "Ready for a fresh plan" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Panel {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        IconTile(
+                            if (hidden) Icons.Outlined.Lock else categoryIcon(profile.icon),
+                            if (hidden) MaterialTheme.colorScheme.surfaceVariant else Color(profile.color).copy(alpha = 0.16f),
+                            MaterialTheme.colorScheme.onSurface,
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(if (hidden) "Private workspace" else profile.name, style = MaterialTheme.typography.titleLarge)
+                            Text(if (hidden) "Unlock to view workspace details" else profile.currency, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(enabled = !busy, onClick = { vm.perform { vm.finance.select(profile.id); onSelected() } }) { Text("Open") }
-                        TextButton(enabled = !hidden, onClick = { edit = profile; showForm = true }) { Text("Edit") }
+                    if (!hidden && profile.description.isNotBlank()) {
+                        Text(profile.description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
                         TextButton(enabled = !hidden, onClick = { delete = profile }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                        TextButton(enabled = !hidden, onClick = { edit = profile; showForm = true }) { Text("Edit") }
+                        FilledTonalButton(
+                            enabled = !busy,
+                            onClick = { vm.perform { vm.finance.select(profile.id); onSelected() } },
+                            shape = MaterialTheme.shapes.small,
+                        ) { Text("Open") }
                     }
                 }
             }
         }
-        item { OutlinedButton(enabled = !busy, onClick = { edit = null; showForm = true }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 14.dp)) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Create profile") } }
     }
     if (showForm) ProfileForm(edit, vm) { showForm = false }
     delete?.let { profile -> ConfirmDialog("Delete workspace?", "All transactions, categories, budgets, and receipts in this workspace will be permanently deleted.", { delete = null }, { vm.perform("Workspace deleted") { vm.finance.deleteProfile(profile.id) }; delete = null }) }

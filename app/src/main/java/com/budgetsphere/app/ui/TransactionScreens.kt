@@ -4,46 +4,76 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.budgetsphere.app.data.*
 import com.budgetsphere.app.domain.*
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 @Composable
 fun TransactionRow(
     tx: FinancialTransaction,
     category: Category?,
     hidden: Boolean,
-    format: String,
+    dateFormat: String?,
     onClick: () -> Unit,
 ) {
+    val palette = MaterialTheme.colorScheme
+    val income = !hidden && tx.kind == "INCOME"
     ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        headlineContent = { Text(if (hidden) "Private transaction" else tx.title) },
-        supportingContent = {
+        modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = palette.surface),
+        headlineContent = {
             Text(
-                if (hidden) "Unlock to view details" else "${category?.name?:"Category"} · ${LocalDate.ofEpochDay(tx.date).format(DateTimeFormatter.ofPattern(format))}"
+                if (hidden) "Private transaction" else tx.title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        supportingContent = {
+            val categoryLabel = category?.name ?: "Uncategorized"
+            val detail = when {
+                hidden -> "Unlock to view details"
+                dateFormat == null -> categoryLabel
+                else -> {
+                    val date = LocalDate.ofEpochDay(tx.date).format(DateTimeFormatter.ofPattern(dateFormat))
+                    "$categoryLabel · $date"
+                }
+            }
+            Text(
+                detail,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         leadingContent = {
-            Icon(
-                if (tx.kind == "INCOME") Icons.Outlined.SouthWest
-                else categoryIcon(category?.icon ?: "Category"),
-                null,
-                tint =
-                    if (tx.kind == "INCOME") MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+            IconTile(
+                when {
+                    hidden -> Icons.Outlined.Lock
+                    income -> Icons.Outlined.SouthWest
+                    else -> categoryIcon(category?.icon ?: "Category")
+                },
+                if (income) palette.tertiaryContainer else palette.surfaceVariant,
+                if (income) palette.onTertiaryContainer else palette.onSurfaceVariant,
             )
         },
         trailingContent = {
-            MoneyText(if (tx.kind == "INCOME") tx.amount else -tx.amount, tx.currency, hidden)
+            CompositionLocalProvider(LocalContentColor provides if (income) palette.tertiary else palette.onSurface) {
+                MoneyText(if (income) tx.amount else -tx.amount, tx.currency, hidden, showPositiveSign = income)
+            }
         },
     )
 }
@@ -81,67 +111,55 @@ fun TransactionsScreen(
         if (maximum.isBlank()) Long.MAX_VALUE
         else Money.parse(maximum, data.workspace.profile.currency)
     }
-    val invalid =
-        range.isFailure ||
-            lower.isFailure ||
-            upper.isFailure ||
-            (lower.getOrDefault(0) > upper.getOrDefault(Long.MAX_VALUE))
+    val filter = if (hidden) {
+        TransactionFilter(range = DateRange(Long.MIN_VALUE, Long.MAX_VALUE), limit = limit)
+    } else {
+        val dates = range.getOrNull()
+        val low = lower.getOrNull()
+        val high = upper.getOrNull()
+        if (dates == null || low == null || high == null || low > high) null
+        else TransactionFilter(dates, kind, category, search, low, high, sort, limit)
+    }
     val scope = data.workspace.scope
     var retry by remember { mutableIntStateOf(0) }
-    val flow =
-        remember(
-            scope,
-            retry,
-            search,
-            category,
-            kind,
-            period,
-            start,
-            end,
-            minimum,
-            maximum,
-            sort,
-            limit,
-            invalid,
-        ) {
-            (if (invalid) kotlinx.coroutines.flow.flowOf(emptyList())
-                else
-                    vm.finance.history(
-                        scope,
-                        TransactionFilter(
-                            range.getOrThrow(),
-                            kind,
-                            category,
-                            search,
-                            lower.getOrThrow(),
-                            upper.getOrThrow(),
-                            sort,
-                            limit,
-                        ),
-                    ))
-                .asLoadState()
-        }
-    val load by key(flow) { flow.collectAsState(initial = LoadState.Loading) }
+    val load = if (filter == null) null else key(scope, filter, retry) {
+        val flow = remember { vm.finance.history(scope, filter).asLoadState() }
+        val state by flow.collectAsState(initial = LoadState.Loading)
+        state
+    }
     val rows = (load as? LoadState.Ready)?.data ?: emptyList()
+    val groupByDate = !hidden && sort != "amount"
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item { ScreenHeader(eyebrow = "Activity", title = "Transactions", subtitle = "Your income and spending, in one calm timeline.", action = { FilledTonalIconButton(onClick = onAdd) { Icon(Icons.Outlined.Add, "Add transaction") } }) }
-        item { PrivacyNotice(hidden) }
         item {
-            FormField(
-                "Search title or tags",
+            ScreenHeader("Transactions") {
+                FilledIconButton(onClick = onAdd) { Icon(Icons.Outlined.Add, "Add transaction") }
+            }
+        }
+        if (hidden) item { PrivacyNotice(true) }
+        if (!hidden) item {
+            OutlinedTextField(
                 search,
                 {
                     search = it
                     limit = 100
                 },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Search title or tags") },
+                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                trailingIcon = if (search.isNotEmpty()) {
+                    { IconButton(onClick = { search = ""; limit = 100 }) { Icon(Icons.Outlined.Close, "Clear search") } }
+                } else null,
+                shape = MaterialTheme.shapes.small,
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
             )
         }
-        item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { FilledTonalButton(onClick = { filters = !filters }) { Icon(Icons.Outlined.FilterList, null); Spacer(Modifier.width(6.dp)); Text(if (filters) "Hide filters" else "Filter & sort") } } }
-        if (filters)
+        if (!hidden) item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { FilledTonalButton(onClick = { filters = !filters }) { Icon(Icons.Outlined.FilterList, null); Spacer(Modifier.width(6.dp)); Text(if (filters) "Hide filters" else "Filter & sort") } } }
+        if (!hidden && filters)
             item {
                 SectionCard("Find transactions") {
                     Choice(
@@ -168,20 +186,18 @@ fun TransactionsScreen(
                         FormField("Start date (YYYY-MM-DD)", start, { start = it })
                         FormField("End date (YYYY-MM-DD)", end, { end = it })
                     }
-                    if (!hidden) {
-                        FormField(
-                            "Minimum amount (optional)",
-                            minimum,
-                            { minimum = it },
-                            numeric = true,
-                        )
-                        FormField(
-                            "Maximum amount (optional)",
-                            maximum,
-                            { maximum = it },
-                            numeric = true,
-                        )
-                    }
+                    FormField(
+                        "Minimum amount (optional)",
+                        minimum,
+                        { minimum = it },
+                        numeric = true,
+                    )
+                    FormField(
+                        "Maximum amount (optional)",
+                        maximum,
+                        { maximum = it },
+                        numeric = true,
+                    )
                     Choice(
                         "Sort",
                         sort,
@@ -194,7 +210,7 @@ fun TransactionsScreen(
                     )
                 }
             }
-        if (invalid)
+        if (filter == null)
             item { Text("Check date and amount ranges.", color = MaterialTheme.colorScheme.error) }
         else if (load == LoadState.Loading)
             item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
@@ -212,16 +228,16 @@ fun TransactionsScreen(
             }
         var previousDate: Long? = null
         rows.forEach { tx ->
-            if (previousDate != tx.date)
+            if (groupByDate && previousDate != tx.date)
                 item(key = "date-${tx.date}-${tx.id}") {
-                    Text(if (hidden) "Private date" else LocalDate.ofEpochDay(tx.date).format(DateTimeFormatter.ofPattern(prefs.dateFormat)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
+                    Text(LocalDate.ofEpochDay(tx.date).format(DateTimeFormatter.ofPattern(prefs.dateFormat)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
                 }
             item(key = tx.id) {
                 TransactionRow(
                     tx,
                     data.categories.find { it.id == tx.categoryId },
                     hidden,
-                    prefs.dateFormat,
+                    prefs.dateFormat.takeUnless { groupByDate },
                     { onOpen(tx.id) },
                 )
             }
@@ -266,81 +282,95 @@ fun TransactionForm(
         if (data.categories.any { it.id == category && it.kind == kind }) null
         else "Choose a category"
     if (hidden) {
-        EmptyState(
-            "Unlock financial information",
-            "Use the eye control to authenticate before entering or editing amounts.",
-        )
+        Box(Modifier.padding(20.dp)) {
+            EmptyState(
+                "Unlock financial information",
+                "Use the lock in the toolbar to enter or edit amounts.",
+                Icons.Outlined.Lock,
+            )
+        }
         return
     }
-    LazyColumn(
-        Modifier.fillMaxSize().imePadding(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item { ScreenHeader(eyebrow = if (kind == "INCOME") "Income" else "Expense", title = if (original == null) "New transaction" else "Edit transaction", subtitle = "Keep it simple. You can add a receipt after saving.") }
-        item {
-            Choice(
-                "Type",
-                kind,
-                listOf("EXPENSE" to "Expense", "INCOME" to "Income"),
-                {
+    val listState = rememberLazyListState()
+    val formScope = rememberCoroutineScope()
+    val preferences by vm.preferences.collectAsState()
+    Column(Modifier.fillMaxSize().imePadding()) {
+        LazyColumn(
+            Modifier.weight(1f),
+            state = listState,
+            contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item { ScreenHeader(if (original == null) "New transaction" else "Edit transaction") }
+            item {
+                Choice("Type", kind, listOf("EXPENSE" to "Expense", "INCOME" to "Income")) {
                     kind = it
                     category = ""
-                },
-            )
-        }
-        item {
-            FormField(
-                if (kind == "INCOME") "Income source" else "Expense title",
-                title,
-                { title = it },
-                error = if (submitted) titleError else null,
-            )
-        }
-        item {
-            FormField(
-                "Amount (${data.workspace.profile.currency})",
-                amount,
-                { amount = it },
-                numeric = true,
-                error = if (submitted) amountError else null,
-            )
-        }
-        item {
-            Choice(
-                "Category",
-                category,
-                data.categories.filter { it.kind == kind }.map { it.id to it.name },
-                { category = it },
-            )
-            if (submitted && categoryError != null)
-                Text(categoryError, color = MaterialTheme.colorScheme.error)
-        }
-        item {
-            OutlinedButton(onClick = { picker = true }, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
-                Icon(Icons.Outlined.CalendarMonth, null)
-                Spacer(Modifier.width(8.dp))
-                Text(date)
+                }
+            }
+            item {
+                FormField(
+                    if (kind == "INCOME") "Income source" else "Expense title",
+                    title,
+                    { title = it },
+                    error = if (submitted) titleError else null,
+                )
+            }
+            item {
+                FormField(
+                    "Amount (${data.workspace.profile.currency})",
+                    amount,
+                    { amount = it },
+                    numeric = true,
+                    error = if (submitted) amountError else null,
+                )
+            }
+            item {
+                Choice(
+                    "Category",
+                    category,
+                    data.categories.filter { it.kind == kind }.map { it.id to it.name },
+                    { category = it },
+                )
+                if (submitted && categoryError != null) {
+                    Text(categoryError, color = MaterialTheme.colorScheme.error)
+                }
+            }
+            item {
+                OutlinedButton(
+                    onClick = { picker = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Icon(Icons.Outlined.CalendarMonth, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Date", Modifier.weight(1f))
+                    Text(LocalDate.parse(date).format(DateTimeFormatter.ofPattern(preferences.dateFormat)))
+                }
+            }
+            item { SectionHeader("Optional details") }
+            item { FormField("Description", description, { description = it }, multiline = true) }
+            item { FormField("Notes", notes, { notes = it }, multiline = true) }
+            item { FormField("Payment method", payment, { payment = it }) }
+            item { FormField("Tags (comma-separated)", tags, { tags = it }) }
+            item {
+                Text(
+                    "You can add receipts after saving.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
-        item {
-            FormField("Description (optional)", description, { description = it }, multiline = true)
-        }
-        item { FormField("Notes (optional)", notes, { notes = it }, multiline = true) }
-        item { FormField("Payment method (optional)", payment, { payment = it }) }
-        item { FormField("Tags (comma-separated, optional)", tags, { tags = it }) }
-        item {
-            Text("Save the transaction to add or manage its receipts.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item {
-            Button(
-                enabled = !busy,
-                onClick = {
-                    submitted = true
-                    if (listOf(titleError, amountError, categoryError).all { it == null })
-                        vm.perform("Transaction saved") {
-                            val id =
-                                vm.finance.saveTransaction(
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Button(
+                    enabled = !busy,
+                    onClick = {
+                        submitted = true
+                        if (listOf(titleError, amountError, categoryError).all { it == null }) {
+                            vm.perform("Transaction saved") {
+                                val id = vm.finance.saveTransaction(
                                     scope,
                                     original,
                                     title,
@@ -353,12 +383,22 @@ fun TransactionForm(
                                     payment,
                                     tags,
                                 )
-                            onSaved(id)
+                                onSaved(id)
+                            }
+                        } else {
+                            val index = when {
+                                titleError != null -> 2
+                                amountError != null -> 3
+                                else -> 4
+                            }
+                            formScope.launch { listState.animateScrollToItem(index) }
                         }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (busy) "Saving…" else "Save transaction")
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).heightIn(min = 48.dp),
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Text(if (busy) "Saving…" else "Save transaction")
+                }
             }
         }
     }
@@ -400,22 +440,41 @@ fun TransactionDetails(
     receipts: @Composable () -> Unit,
 ) {
     var confirm by remember { mutableStateOf(false) }
+    val preferences by vm.preferences.collectAsState()
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { ScreenHeader(eyebrow = if (hidden) "Private record" else tx.kind.lowercase().replaceFirstChar(Char::uppercase), title = if (hidden) "Private transaction" else tx.title, subtitle = if (hidden) "Unlock to view this record" else LocalDate.ofEpochDay(tx.date).toString()); MoneyText(tx.amount, tx.currency, hidden, true) }
+        item {
+            ScreenHeader(if (hidden) "Private transaction" else tx.title)
+        }
+        item {
+            Panel {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        if (hidden) "Amount" else if (tx.kind == "INCOME") "Income" else "Expense",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    MoneyText(tx.amount, tx.currency, hidden, large = true)
+                }
+            }
+        }
         item {
             SectionCard("Details") {
-                Text(if (hidden) "Private details" else "${tx.kind.lowercase().replaceFirstChar(Char::uppercase)} · ${data.categories.find {it.id==tx.categoryId}?.name?:"Category"}")
-                Text(if (hidden) "Unlock to view date" else LocalDate.ofEpochDay(tx.date).toString())
                 if (!hidden) {
+                    val category = data.categories.find { it.id == tx.categoryId }?.name
+                    Text(category ?: "Uncategorized", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        LocalDate.ofEpochDay(tx.date).format(DateTimeFormatter.ofPattern(preferences.dateFormat)),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     if (tx.description.isNotBlank()) Text(tx.description)
                     if (tx.notes.isNotBlank()) Text(tx.notes)
                     if (tx.payment.isNotBlank()) Text("Paid via ${tx.payment}")
                     if (tx.tags.isNotBlank()) Text(tx.tags)
-                } else Text("Unlock to view notes and receipts.")
+                } else Text("Unlock to view transaction details.")
             }
         }
         item {

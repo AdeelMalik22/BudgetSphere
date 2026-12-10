@@ -18,18 +18,32 @@ import com.budgetsphere.app.domain.*
 
 @Composable
 fun CategoriesScreen(data: WorkspaceData, vm: AppViewModel, hidden: Boolean = false) {
-    var form by remember { mutableStateOf(false) }
-    var edit by remember { mutableStateOf<Category?>(null) }
-    var remove by remember { mutableStateOf<Category?>(null) }
+    var form by remember(hidden) { mutableStateOf(false) }
+    var edit by remember(hidden) { mutableStateOf<Category?>(null) }
+    var remove by remember(hidden) { mutableStateOf<Category?>(null) }
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = PaddingValues(20.dp, 18.dp, 20.dp, 36.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { ScreenHeader(eyebrow = "Organize", title = "Categories", subtitle = "Make your spending easier to understand.", action = { FilledTonalIconButton(enabled = !hidden, onClick = { edit = null; form = true }) { Icon(Icons.Outlined.Add, "Create category") } }) }
-        item { PrivacyNotice(hidden) }
+        item { ScreenHeader(title = "Categories", action = { FilledIconButton(enabled = !hidden, onClick = { edit = null; form = true }) { Icon(Icons.Outlined.Add, "Create category") } }) }
+        if (hidden) item { PrivacyNotice(true) }
         items(data.categories, key = { it.id }) { category ->
-            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
+            Panel {
                 Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Box(Modifier.size(38.dp).background(if (hidden) MaterialTheme.colorScheme.surfaceVariant else Color(category.color), MaterialTheme.shapes.small), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (hidden) Icons.Outlined.Lock else categoryIcon(category.icon), null, tint = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else Color.White, modifier = Modifier.size(19.dp)) }
+                    IconTile(
+                        if (hidden) Icons.Outlined.Lock else categoryIcon(category.icon),
+                        if (hidden) MaterialTheme.colorScheme.surfaceVariant else Color(category.color).copy(alpha = 0.16f),
+                        MaterialTheme.colorScheme.onSurface,
+                    )
                     Spacer(Modifier.width(11.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(if (hidden) "Private category" else category.name, style = MaterialTheme.typography.titleMedium); Text(if (hidden) "Unlock to view category details" else "${category.kind.lowercase().replaceFirstChar(Char::uppercase)} · ${if (category.custom) "Custom" else "Default"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (hidden) "Private category" else category.name, style = MaterialTheme.typography.titleMedium)
+                        if (!hidden) {
+                            val type = if (category.kind == "INCOME") "Income" else "Expense"
+                            Text(
+                                if (category.custom) "$type · Custom" else type,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     if (!hidden && category.custom) {
                         IconButton(onClick = { edit = category; form = true }) { Icon(Icons.Outlined.Edit, "Edit category") }
                         IconButton(onClick = { remove = category }) { Icon(Icons.Outlined.DeleteOutline, "Delete category", tint = MaterialTheme.colorScheme.error) }
@@ -39,10 +53,36 @@ fun CategoriesScreen(data: WorkspaceData, vm: AppViewModel, hidden: Boolean = fa
         }
     }
     if (form && !hidden) CategoryForm(data, vm, edit) { form = false }
-    remove?.let { category ->
+    remove?.takeUnless { hidden }?.let { category ->
         var replacement by remember(category.id) { mutableStateOf("") }
         val busy by vm.busy.collectAsState()
-        AlertDialog(onDismissRequest = { remove = null }, title = { Text("Reassign & delete ${category.name}?") }, text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("Transactions and budgets will move to the replacement category."); Choice("Replacement category", replacement, data.categories.filter { it.id != category.id && it.kind == category.kind }.map { it.id to it.name }) { replacement = it } } }, confirmButton = { TextButton(enabled = !busy && replacement.isNotBlank(), onClick = { vm.perform("Category reassigned and deleted") { vm.finance.deleteCategory(data.workspace.scope, category.id, replacement); remove = null } }) { Text("Reassign & delete") } }, dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } })
+        AlertDialog(
+            onDismissRequest = { remove = null },
+            title = { Text("Reassign & delete ${category.name}?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Transactions and budgets will move to the replacement category.")
+                    Choice(
+                        "Replacement category",
+                        replacement,
+                        data.categories.filter { it.id != category.id && it.kind == category.kind }
+                            .map { it.id to it.name },
+                    ) { replacement = it }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy && replacement.isNotBlank(),
+                    onClick = {
+                        if (!vm.hidden.value) vm.perform("Category reassigned and deleted") {
+                            vm.finance.deleteCategory(data.workspace.scope, category.id, replacement)
+                            remove = null
+                        }
+                    },
+                ) { Text("Reassign & delete") }
+            },
+            dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } },
+        )
     }
 }
 

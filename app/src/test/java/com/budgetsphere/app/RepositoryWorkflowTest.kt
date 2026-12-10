@@ -64,6 +64,31 @@ class RepositoryWorkflowTest {
         finance.saveProfile(null, name, "", "PKR", 0xFF047857, "Person")
 
     @Test
+    fun backupsRestoreAllProfilesPastTheOldLimit() = runBlocking {
+        signup()
+        val account = accounts.requireAccount().id
+        val originals = (1..101).map { profile("Workspace $it") }
+        val file = File.createTempFile("many-profiles-", ".bsp", context.cacheDir)
+        try {
+            val uri = Uri.fromFile(file)
+            portability.backup(account, uri, "a separate backup secret".toCharArray())
+            portability.restore(account, uri, "a separate backup secret".toCharArray())
+
+            val profiles = db.dao().profileList(account)
+            val originalIds = originals.map { it.id }.toSet()
+            val restored = profiles.filterNot { it.id in originalIds }
+            assertTrue(profiles.map { it.id }.containsAll(originalIds))
+            assertEquals(originals.size, restored.size)
+            assertEquals(
+                originals.map { "${it.name} (restored)" }.toSet(),
+                restored.map { it.name }.toSet(),
+            )
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun accountsProfilesAndMutationsEnforceOwnership() = runBlocking {
         signup()
         val account = accounts.requireAccount().id

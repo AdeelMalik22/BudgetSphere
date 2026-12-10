@@ -1,9 +1,11 @@
 package com.budgetsphere.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -11,9 +13,15 @@ import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
@@ -34,7 +42,6 @@ fun BudgetApp(
     val prefs by vm.preferences.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
-    val activeWorkspace by vm.workspace.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
         message?.let {
@@ -42,10 +49,7 @@ fun BudgetApp(
             snackbar.showSnackbar(it)
         }
     }
-    BudgetSphereTheme(
-        prefs.theme,
-        activeWorkspace?.profile?.color?.let { androidx.compose.ui.graphics.Color(it) },
-    ) {
+    BudgetSphereTheme(prefs.theme) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -75,8 +79,13 @@ private fun AccountWorkspace(
     if (workspace == null || manage) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                if (workspace != null) TextButton(onClick = { manage = false }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to workspace"); Spacer(Modifier.width(6.dp)); Text("Back to workspace") }
-                BrandMark(compact = true)
+                if (workspace != null) {
+                    TextButton(onClick = { manage = false }) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Back to workspace")
+                    }
+                } else BrandMark()
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = vm::logout) { Text("Log out") }
             }
@@ -135,9 +144,9 @@ private fun WorkspaceNavigation(
 ) {
     val hidden by vm.hidden.collectAsStateWithLifecycle()
     val account by vm.session.collectAsStateWithLifecycle()
+    val profiles by vm.profiles.collectAsStateWithLifecycle()
     val privacyPin by vm.privacyPin.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val profiles by vm.profiles.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -173,124 +182,145 @@ private fun WorkspaceNavigation(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            if (hidden) "Private view" else "Hello, ${account?.name?.substringBefore(' ')?:"there"}",
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                        Text(if (hidden) "Private workspace" else data.workspace.profile.name)
-                    }
-                },
-                navigationIcon = {
-                    if (route !in tabs.map { it.first }) IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
-                },
-                actions = {
-                    Box {
-                        IconButton(onClick = { switcher = true }) { Icon(Icons.Outlined.SwapHoriz, "Switch profile") }
-                        DropdownMenu(switcher, { switcher = false }) {
-                            profiles.forEach { profile ->
+            Column {
+                TopAppBar(
+                    title = {
+                        Box {
+                            Row(
+                                Modifier.clip(MaterialTheme.shapes.small).clickable(
+                                    onClick = { switcher = true },
+                                    role = Role.Button,
+                                ).heightIn(min = 48.dp).padding(end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                            ) {
+                                IconTile(
+                                    if (hidden) Icons.Outlined.Lock else categoryIcon(data.workspace.profile.icon),
+                                    if (hidden) MaterialTheme.colorScheme.surfaceVariant else Color(data.workspace.profile.color).copy(alpha = 0.16f),
+                                    MaterialTheme.colorScheme.onSurface,
+                                )
+                                Column(Modifier.weight(1f, fill = false)) {
+                                    Text("Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(if (hidden) "Private workspace" else data.workspace.profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                                }
+                                Icon(Icons.Outlined.ExpandMore, "Switch profile", modifier = Modifier.size(18.dp))
+                            }
+                            DropdownMenu(switcher, { switcher = false }) {
+                                profiles.forEachIndexed { index, profile ->
+                                    DropdownMenuItem(
+                                        text = { Text(if (hidden) "Private workspace ${index + 1}" else profile.name) },
+                                        leadingIcon = { Icon(if (hidden) Icons.Outlined.Lock else categoryIcon(profile.icon), null) },
+                                        onClick = {
+                                            switcher = false
+                                            vm.select(profile.id)
+                                        },
+                                    )
+                                }
+                                HorizontalDivider()
                                 DropdownMenuItem(
-                                    text = { Text(profile.name) },
+                                    text = { Text("Manage profiles") },
+                                    leadingIcon = { Icon(Icons.Outlined.Settings, null) },
                                     onClick = {
                                         switcher = false
-                                        vm.select(profile.id)
+                                        manageProfiles()
                                     },
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text("Manage profiles") },
-                                onClick = {
-                                    switcher = false
-                                    manageProfiles()
-                                },
+                        }
+                    },
+                    navigationIcon = {
+                        if (route != null && tabs.none { it.first == route }) {
+                            IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
+                        }
+                    },
+                    actions = {
+                        FilledTonalIconButton(
+                            onClick = ::togglePrivacy,
+                            modifier = Modifier.padding(end = 12.dp),
+                        ) {
+                            Icon(
+                                if (hidden) Icons.Outlined.Lock else Icons.Outlined.Visibility,
+                                if (hidden) "Show financial information" else "Hide all financial information",
+                                modifier = Modifier.size(20.dp),
                             )
                         }
-                    }
-                    IconButton(onClick = ::togglePrivacy) {
-                        Icon(if (hidden) Icons.Outlined.Lock else Icons.Outlined.Visibility, if (hidden) "Show financial information" else "Hide all financial information")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
-        },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 4.dp) {
-                tabs.forEach { (name, icon) ->
-                    NavigationBarItem(
-                        selected = route == name,
-                        onClick = { navigate(name) },
-                        icon = { Icon(icon, name) },
-                        label = { Text(name, maxLines = 1) },
-                    )
-                }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         },
+        bottomBar = { WorkspaceTabs(tabs, route, ::navigate) },
     ) { padding ->
-        NavHost(nav, startDestination = "Home", modifier = Modifier.padding(padding).background(MaterialTheme.colorScheme.background)) {
-            composable("Home") {
-                Dashboard(
-                    data,
-                    vm,
-                    hidden,
-                    { kind -> nav.navigate("add/$kind") },
-                    { id -> nav.navigate("transaction/$id") },
-                    ::navigate,
-                    ::togglePrivacy,
-                )
-            }
-            composable("Transactions") {
-                TransactionsScreen(
-                    data,
-                    vm,
-                    hidden,
-                    { nav.navigate("transaction/$it") },
-                    { nav.navigate("add/EXPENSE") },
-                )
-            }
-            composable("Analytics") { AnalyticsScreen(data, vm, hidden) }
-            composable("Budgets") { BudgetsScreen(data, vm, hidden) }
-            composable("Settings") {
-                SettingsScreen(
-                    data,
-                    vm,
-                    biometrics,
-                    hidden,
-                    { if (it == "Profiles") manageProfiles() else nav.navigate(it) },
-                    { enrollment = true },
-                    { deletion = "account" },
-                    { deletion = "profile" },
-                )
-            }
-            composable("Categories") { CategoriesScreen(data, vm, hidden) }
-            composable("Portability") { PortabilityScreen(data, vm, portability, hidden) }
-            composable("add/{kind}") { back ->
-                TransactionForm(data, vm, null, back.arguments?.getString("kind") ?: "EXPENSE") { id
-                    ->
-                    nav.popBackStack()
-                    nav.navigate("transaction/$id")
-                }
-            }
-            composable("edit/{id}") { back ->
-                val tx = data.transactions.find { it.id == back.arguments?.getString("id") }
-                if (tx != null) TransactionForm(data, vm, tx, tx.kind) { nav.popBackStack() }
-                else EmptyState("Transaction unavailable", "It may have been deleted.")
-            }
-            composable("transaction/{id}") { back ->
-                val tx = data.transactions.find { it.id == back.arguments?.getString("id") }
-                if (tx != null)
-                    TransactionDetails(
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            NavHost(
+                nav,
+                startDestination = "Home",
+                modifier = Modifier.widthIn(max = 760.dp).fillMaxSize(),
+            ) {
+                composable("Home") {
+                    Dashboard(
                         data,
-                        tx,
                         vm,
                         hidden,
-                        { nav.navigate("edit/${tx.id}") },
-                        { nav.popBackStack() },
-                    ) {
-                        Receipts(data, tx, receipts, vm, hidden)
+                        { kind -> nav.navigate("add/$kind") },
+                        { id -> nav.navigate("transaction/$id") },
+                        ::navigate,
+                        ::togglePrivacy,
+                    )
+                }
+                composable("Transactions") {
+                    TransactionsScreen(
+                        data,
+                        vm,
+                        hidden,
+                        { nav.navigate("transaction/$it") },
+                        { nav.navigate("add/EXPENSE") },
+                    )
+                }
+                composable("Analytics") { AnalyticsScreen(data, vm, hidden) }
+                composable("Budgets") { BudgetsScreen(data, vm, hidden) }
+                composable("Settings") {
+                    SettingsScreen(
+                        data,
+                        vm,
+                        biometrics,
+                        hidden,
+                        { if (it == "Profiles") manageProfiles() else nav.navigate(it) },
+                        { enrollment = true },
+                        { deletion = "account" },
+                        { deletion = "profile" },
+                    )
+                }
+                composable("Categories") { CategoriesScreen(data, vm, hidden) }
+                composable("Portability") { PortabilityScreen(data, vm, portability, hidden) }
+                composable("add/{kind}") { back ->
+                    TransactionForm(data, vm, null, back.arguments?.getString("kind") ?: "EXPENSE") { id
+                        ->
+                        nav.popBackStack()
+                        nav.navigate("transaction/$id")
                     }
-                else EmptyState("Transaction unavailable", "It may have been deleted.")
+                }
+                composable("edit/{id}") { back ->
+                    val tx = data.transactions.find { it.id == back.arguments?.getString("id") }
+                    if (tx != null) TransactionForm(data, vm, tx, tx.kind) { nav.popBackStack() }
+                    else EmptyState("Transaction unavailable", "It may have been deleted.")
+                }
+                composable("transaction/{id}") { back ->
+                    val tx = data.transactions.find { it.id == back.arguments?.getString("id") }
+                    if (tx != null)
+                        TransactionDetails(
+                            data,
+                            tx,
+                            vm,
+                            hidden,
+                            { nav.navigate("edit/${tx.id}") },
+                            { nav.popBackStack() },
+                        ) {
+                            Receipts(data, tx, receipts, vm, hidden)
+                        }
+                    else EmptyState("Transaction unavailable", "It may have been deleted.")
+                }
             }
         }
     }
@@ -371,6 +401,44 @@ private fun WorkspaceNavigation(
             warning =
                 "This cannot be undone. All associated transactions, categories, budgets, and receipts will be deleted. Enter your account password to confirm.",
         )
+}
+
+@Composable
+private fun WorkspaceTabs(
+    tabs: List<Pair<String, ImageVector>>,
+    route: String?,
+    navigate: (String) -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                Modifier.widthIn(max = 620.dp).fillMaxWidth().navigationBarsPadding()
+                    .padding(horizontal = 4.dp, vertical = 5.dp).selectableGroup(),
+            ) {
+                for ((label, icon) in tabs) {
+                    val selected = route == label
+                    val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 56.dp).clip(MaterialTheme.shapes.small)
+                            .selectable(selected = selected, onClick = { navigate(label) }, role = Role.Tab)
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                    ) {
+                        Box(
+                            Modifier.size(width = 44.dp, height = 28.dp).clip(MaterialTheme.shapes.small)
+                                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+                        }
+                        Text(label, maxLines = 2, color = color, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

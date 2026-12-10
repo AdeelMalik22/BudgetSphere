@@ -23,7 +23,6 @@ import androidx.work.WorkManager
 import com.budgetsphere.app.core.*
 import com.budgetsphere.app.data.*
 import com.budgetsphere.app.domain.*
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
 
 @Composable
@@ -32,10 +31,10 @@ fun SettingsScreen(data: WorkspaceData, vm: AppViewModel, biometrics: Biometrics
     val account by vm.session.collectAsState()
     var change by remember { mutableStateOf(false) }
     var logout by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     var pinSetup by remember { mutableStateOf(false) }
     var pinDisable by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val privacyPin by vm.privacyPin.collectAsStateWithLifecycle()
+    val privacyPin by vm.privacyPin.collectAsState()
     var requestedMonthly by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) scheduleReminder(context, requestedMonthly, true) else vm.notify("Notifications were not enabled. You can change this in Android settings.") }
     val dailyFlow = remember { WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow("daily-expense").map { list -> list.any { !it.state.isFinished } } }
@@ -47,18 +46,18 @@ fun SettingsScreen(data: WorkspaceData, vm: AppViewModel, biometrics: Biometrics
         else scheduleReminder(context, month, enabled)
     }
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = PaddingValues(20.dp, 18.dp, 20.dp, 36.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { ScreenHeader(eyebrow = "Preferences", title = "Settings", subtitle = "Make BudgetSphere feel like your own space.") }
+        item { ScreenHeader("Settings") }
         item {
-            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
+            Panel {
                 Row(Modifier.padding(18.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp).background(MaterialTheme.colorScheme.secondary, MaterialTheme.shapes.small), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.onSecondary) }
+                    IconTile(Icons.Outlined.Person, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
                     Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(if (hidden) "Private account" else account?.name ?: "", style = MaterialTheme.typography.titleMedium); Text(if (hidden) "Unlock to view account details" else account?.identifier ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    IconButton(onClick = { change = true }) { Icon(Icons.Outlined.Key, "Change password") }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(if (hidden) "Private account" else account?.name.orEmpty(), style = MaterialTheme.typography.titleMedium); Text(if (hidden) "Unlock to view account details" else account?.identifier.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    OutlinedIconButton(onClick = { change = true }) { Icon(Icons.Outlined.Key, "Change password", modifier = Modifier.size(20.dp)) }
                 }
             }
         }
-        item { SettingsGroup("Workspace", Icons.Outlined.Folder) { SettingsAction("Manage profiles & currency", if (hidden) "Private workspace" else data.workspace.profile.name, Icons.Outlined.SwapHoriz) { onNavigate("Profiles") }; SettingsAction("Categories", "Organize your spending labels", Icons.Outlined.Category) { onNavigate("Categories") } } }
+        item { SettingsGroup("Workspace", Icons.Outlined.Folder) { SettingsAction("Manage profiles & currency", if (hidden) "Private workspace" else data.workspace.profile.name, Icons.Outlined.SwapHoriz) { onNavigate("Profiles") }; SettingsAction("Categories", null, Icons.Outlined.Category) { onNavigate("Categories") } } }
         item {
             SettingsGroup("Security & privacy", Icons.Outlined.Shield) {
                 Text(biometrics.availability() ?: "Strong biometrics are available on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -71,7 +70,6 @@ fun SettingsScreen(data: WorkspaceData, vm: AppViewModel, biometrics: Biometrics
         item {
             SettingsGroup("Appearance", Icons.Outlined.Palette) {
                 Choice("Color theme", prefs.theme, listOf("System", "White", "Black", "Cream", "Green Blue").map { it to it }) { vm.perform { vm.settings.set("theme", it) } }
-                Text("Cream is warm and gentle. Green Blue is calm and fresh. Black is optimized for low-light use.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SwitchRow("Week starts on Monday", prefs.mondayFirst) { vm.perform { vm.settings.set("monday", it) } }
                 Choice("Date format", prefs.dateFormat, listOf("dd MMM yyyy", "yyyy-MM-dd", "MM/dd/yyyy").map { it to it }) { vm.perform { vm.settings.set("dateFormat", it) } }
             }
@@ -85,23 +83,22 @@ fun SettingsScreen(data: WorkspaceData, vm: AppViewModel, biometrics: Biometrics
         }
         item {
             SettingsGroup("Your data", Icons.Outlined.FolderOpen) {
-                SettingsAction("Export & encrypted backup", "Move your data safely", Icons.Outlined.ImportExport) { onNavigate("Portability") }
+                SettingsAction("Backup & export", "Back up, restore, or export transactions", Icons.Outlined.ImportExport) { onNavigate("Portability") }
                 SettingsAction("Delete active workspace", "Permanent and cannot be undone", Icons.Outlined.DeleteOutline, MaterialTheme.colorScheme.error) { onDeleteProfile() }
                 SettingsAction("Delete local account", "Remove all data from this device", Icons.Outlined.DeleteForever, MaterialTheme.colorScheme.error) { onDeleteAccount() }
             }
         }
-        item { Text("BudgetSphere works entirely offline. Keep encrypted backups and their separate passphrases safe.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item { TextButton(onClick = { logout = true }, modifier = Modifier.fillMaxWidth()) { Text("Log out") } }
     }
-    if (change) ChangePassword(vm, biometrics) { change = false }
     if (pinSetup) PrivacyPinSetupDialog(vm) { pinSetup = false }
     if (pinDisable) PrivacyPinDisableDialog(vm) { pinDisable = false }
+    if (change) ChangePassword(vm, biometrics) { change = false }
     if (logout) AlertDialog(onDismissRequest = { logout = false }, title = { Text("Log out?") }, text = { Text("Authentication will be required to access this account again.") }, confirmButton = { TextButton(onClick = { vm.logout(); logout = false }) { Text("Log out") } }, dismissButton = { TextButton(onClick = { logout = false }) { Text("Cancel") } })
 }
 
 @Composable
 private fun SettingsGroup(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
+    Panel {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)); Text(title, style = MaterialTheme.typography.titleMedium) }
             content()
@@ -110,10 +107,19 @@ private fun SettingsGroup(title: String, icon: androidx.compose.ui.graphics.vect
 }
 
 @Composable
-private fun SettingsAction(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary, onClick: () -> Unit) {
+private fun SettingsAction(title: String, subtitle: String?, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary, onClick: () -> Unit) {
     Surface(onClick = onClick, color = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
-        Row(Modifier.padding(vertical = 5.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(21.dp)); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.bodyLarge); Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            Modifier.heightIn(min = 48.dp).padding(vertical = 6.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

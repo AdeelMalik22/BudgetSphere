@@ -67,7 +67,7 @@ The initial schema is exported under `app/schemas`. Every future schema version 
 
 Read [SECURITY.md](SECURITY.md) before relying on local authentication or backups. Financial files rely on Android's sandbox/device encryption and are not independently encrypted at rest by this app. CSV/JSON are unencrypted; encrypted backups require a separate passphrase. Backup encryption streams to the chosen destination and restore decrypts through a private temporary file, avoiding simultaneous full-size ciphertext and plaintext buffers. Restore adds new profiles and preserves existing data. Changing a currency is blocked after records/budgets exist; historical money is never converted using invented exchange rates.
 
-The privacy lock masks monetary values, charts, sensitive form contents, and descriptive account/workspace metadata while locked. Device/OEM behavior and accessibility tooling still require physical-device verification.
+The privacy lock masks monetary values, charts, sensitive form contents, and descriptive account/workspace metadata while locked. Transaction search and filters are available after unlock. Device/OEM behavior and accessibility tooling still require physical-device verification.
 
 Biometric enrollment, camera providers, notification delivery, device/OEM lifecycle behavior, accessibility tooling, and Storage Access Framework providers need device testing. Baseline profiles and additional caches are deliberately omitted until measurement justifies them.
 

@@ -214,7 +214,7 @@ constructor(
         return (value as Number).toLong()
     }
 
-    private fun objects(json: JSONObject, key: String, max: Int): List<JSONObject> {
+    private fun objects(json: JSONObject, key: String, max: Int = Int.MAX_VALUE): List<JSONObject> {
         val a = json.getJSONArray(key)
         require(a.length() <= max) { "Backup contains too many records" }
         return (0 until a.length()).map { a.getJSONObject(it) }
@@ -255,15 +255,17 @@ constructor(
                 ) {
                     "Unsupported backup version"
                 }
-                val profiles = objects(root, "profiles", 100)
-                unique(profiles)
+                // Account profiles are bounded by the envelope size. Repeated restores can
+                // increase the profile count because they preserve existing workspaces.
+                val profiles = objects(root, "profiles")
+                val profileMap = unique(profiles)
                 val newProfiles = mutableListOf<ProfileEntity>()
                 val newCategories = mutableListOf<CategoryEntity>()
                 val newTransactions = mutableListOf<TransactionEntity>()
                 val newBudgets = mutableListOf<BudgetEntity>()
                 val newAttachments = mutableListOf<AttachmentEntity>()
                 profiles.forEach { p ->
-                    val id = newId()
+                    val id = profileMap.getValue(p.getString("id"))
                     val scope = Scope(account, id)
                     val currency = text(p, "currency", 3)
                     require(Currency.getInstance(currency).defaultFractionDigits >= 0)

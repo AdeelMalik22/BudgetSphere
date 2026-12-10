@@ -1,149 +1,241 @@
 package com.budgetsphere.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.budgetsphere.app.domain.*
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
-fun Dashboard(data: WorkspaceData, vm: AppViewModel, hidden: Boolean, onAdd: (String) -> Unit, onOpen: (String) -> Unit, onNavigate: (String) -> Unit, onTogglePrivacy: () -> Unit) {
+internal fun rememberFinancialReport(
+    ledger: Ledger,
+    range: DateRange,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): FinancialReport? = key(ledger, range, dispatcher) {
+    val report by produceState<FinancialReport?>(null) {
+        value = withContext(dispatcher) { ledger.report(range) }
+    }
+    report
+}
+
+@Composable
+fun Dashboard(
+    data: WorkspaceData,
+    vm: AppViewModel,
+    hidden: Boolean,
+    onAdd: (String) -> Unit,
+    onOpen: (String) -> Unit,
+    onNavigate: (String) -> Unit,
+    onTogglePrivacy: () -> Unit,
+) {
     val currency = data.workspace.profile.currency
     val prefs by vm.preferences.collectAsState()
+    val today = LocalDate.now()
+    val month = YearMonth.from(today)
     var period by remember { mutableStateOf("Month") }
-    var start by remember { mutableStateOf(LocalDate.now().withDayOfMonth(1).toString()) }
-    var end by remember { mutableStateOf(LocalDate.now().toString()) }
-    val selectedRange = runCatching {
+    var start by remember { mutableStateOf(today.withDayOfMonth(1).toString()) }
+    var end by remember { mutableStateOf(today.toString()) }
+    val range = runCatching {
         if (period == "Custom") DateRange(LocalDate.parse(start).toEpochDay(), LocalDate.parse(end).toEpochDay())
-        else DateRange.named(period, prefs.mondayFirst)
-    }
-    val selectedReport by produceState<FinancialReport?>(null, data.ledger, selectedRange.getOrNull()) {
-        value = selectedRange.getOrNull()?.let { range -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { data.ledger.report(range) } }
-    }
-    val totals = data.ledger.total
-    val spent = data.ledger.spending(YearMonth.now())
-    val overall = data.budgets.find { it.month == YearMonth.now().toString() && it.categoryId == null }
+        else DateRange.named(period, prefs.mondayFirst, today)
+    }.getOrNull()
+    val report = if (!hidden && range != null) rememberFinancialReport(data.ledger, range) else null
+    val spent = data.ledger.spending(month)
+    val overall = data.budgets.find { it.month == month.toString() && it.categoryId == null }
+    val recent = data.transactions.asSequence()
+        .filter { hidden || (range != null && it.date in range) }.take(5).toList()
+
     LazyColumn(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 36.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        item { ScreenHeader("Overview", today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))) }
+        item { BalanceHero(data.ledger.total, currency, hidden, onTogglePrivacy) }
         item {
-            ScreenHeader(
-                eyebrow = "${LocalDate.now().dayOfWeek.name.lowercase().replaceFirstChar(Char::uppercase)} · ${LocalDate.now().month.name.lowercase().replaceFirstChar(Char::uppercase)} ${LocalDate.now().dayOfMonth}",
-                title = "Your money, in focus",
-                subtitle = "Small decisions add up to a clearer life.",
-            )
-        }
-        item { BalanceHero(totals, currency, hidden, onTogglePrivacy) }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilledTonalButton(onClick = { onAdd("EXPENSE") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 14.dp)) {
-                    Icon(Icons.Outlined.Remove, null); Spacer(Modifier.width(7.dp)); Text("Expense")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = { onAdd("EXPENSE") },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    shape = MaterialTheme.shapes.small,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                ) {
+                    Icon(Icons.Outlined.Add, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Expense")
                 }
-                Button(onClick = { onAdd("INCOME") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 14.dp)) {
-                    Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(7.dp)); Text("Income")
+                OutlinedButton(
+                    onClick = { onAdd("INCOME") },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    shape = MaterialTheme.shapes.small,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                ) {
+                    Icon(Icons.Outlined.SouthWest, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Income")
                 }
             }
         }
-        item { PrivacyNotice(hidden) }
+        if (hidden) item { PrivacyNotice(true) }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeader("Overview")
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricTile("Income", selectedReport?.totals?.income ?: 0, currency, hidden, Emerald, Modifier.weight(1f))
-                    MetricTile("Spent", selectedReport?.totals?.expense ?: 0, currency, hidden, Coral, Modifier.weight(1f))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader("Recent transactions") {
+                    TextButton(onClick = { onNavigate("Transactions") }) { Text("View all") }
                 }
-                SingleChoiceRow(listOf("Week", "Month", "Last month", "Year", "Custom"), period) { period = it }
-                if (period == "Custom") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FormField("Start", start, { start = it }, modifier = Modifier.weight(1f))
-                        FormField("End", end, { end = it }, modifier = Modifier.weight(1f))
+                if (recent.isEmpty()) {
+                    if (data.transactions.isEmpty()) {
+                        EmptyState("No transactions yet", "Add an expense or income to start tracking your balance.")
+                    } else {
+                        EmptyState("No transactions in this period", "Choose another period to see more activity.")
                     }
-                }
-                if (selectedRange.isFailure) Text("Enter a valid date range.", color = MaterialTheme.colorScheme.error)
-            }
-        }
-        item {
-            SectionHeader("This month") { TextButton(onClick = { onNavigate("Budgets") }) { Text("Budgets") } }
-            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Spent so far", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            MoneyText(spent, currency, hidden, true)
-                        }
-                        overall?.let {
-                            Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                                Text("of monthly limit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                MoneyText(it.amount, currency, hidden)
+                } else {
+                    Panel {
+                        Column {
+                            recent.forEachIndexed { index, tx ->
+                                if (index > 0) HorizontalDivider(
+                                    Modifier.padding(start = 62.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                                TransactionRow(
+                                    tx, data.categories.find { it.id == tx.categoryId }, hidden, prefs.dateFormat,
+                                    { onOpen(tx.id) },
+                                )
                             }
                         }
                     }
-                    if (overall != null && !hidden) {
-                        LinearProgressIndicator({ (spent.toDouble() / overall.amount).coerceIn(0.0, 1.0).toFloat() }, Modifier.fillMaxWidth(), color = if (spent > overall.amount) Coral else Emerald)
-                        Text(if (spent > overall.amount) "Over your monthly plan" else "You are on track", style = MaterialTheme.typography.labelMedium, color = if (spent > overall.amount) Coral else Emerald)
-                    } else if (overall == null) Text("Set a monthly plan to see your progress.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         item {
-            SectionHeader("Spending by category") { TextButton(onClick = { onNavigate("Analytics") }) { Text("Details") } }
-            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
-                Column(Modifier.padding(18.dp)) { selectedRange.getOrNull()?.let { CategoryChart(data, it, hidden) } ?: Text("Choose a valid date range.") }
+            SectionCard("Monthly budget") {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Spent this month", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        MoneyText(spent, currency, hidden)
+                    }
+                    TextButton(onClick = { onNavigate("Budgets") }) { Text("Manage") }
+                }
+                if (overall != null) {
+                    if (!hidden) {
+                        val over = spent > overall.amount
+                        LinearProgressIndicator(
+                            progress = { (spent.toDouble() / overall.amount).coerceIn(0.0, 1.0).toFloat() },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            gapSize = 0.dp,
+                            drawStopIndicator = {},
+                        )
+                        Text(
+                            if (over) "Over monthly limit" else "Within monthly limit",
+                            color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Monthly limit", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        MoneyText(overall.amount, currency, hidden)
+                    }
+                } else {
+                    Text("Set a monthly limit to track your spending.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         item {
-            SectionHeader("Recent activity") { TextButton(onClick = { onNavigate("Transactions") }) { Text("View all") } }
+            SectionCard("Activity summary") {
+                if (!hidden) {
+                    PeriodSelector(period) { period = it }
+                    if (period == "Custom") {
+                        DateRangeFields(start, end, { start = it }, { end = it })
+                    }
+                }
+                if (hidden || report != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MetricTile("Income", report?.totals?.income ?: 0, currency, hidden, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                        MetricTile("Expenses", report?.totals?.expense ?: 0, currency, hidden, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
+                    }
+                } else if (range != null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else {
+                    Text("Enter a valid date range.", color = MaterialTheme.colorScheme.error)
+                }
+            }
         }
-        if (data.transactions.isEmpty()) item { EmptyState("A fresh start", "Add your first expense or income to see it here.", Icons.Outlined.Spa) }
-        data.transactions.asSequence().filter { selectedRange.getOrNull()?.let { range -> it.date in range } ?: false }.take(5).forEach { tx ->
-            item(key = tx.id) { TransactionRow(tx, data.categories.find { it.id == tx.categoryId }, hidden, prefs.dateFormat, { onOpen(tx.id) }) }
+        item {
+            SectionCard("Spending by category") {
+                if (hidden || range != null) CategoryChart(data, report, hidden)
+                else Text("Choose a valid date range.")
+                TextButton(onClick = { onNavigate("Analytics") }) { Text("View analytics") }
+            }
         }
     }
 }
 
 @Composable
 private fun BalanceHero(totals: Totals, currency: String, hidden: Boolean, onTogglePrivacy: () -> Unit) {
-    val hero = MaterialTheme.colorScheme.primaryContainer
-    val heroText = MaterialTheme.colorScheme.onPrimaryContainer
+    val muted = Color(0xFFCDD8F5)
     Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = hero,
-        contentColor = heroText,
-        tonalElevation = 4.dp,
+        color = Navy,
+        contentColor = Color.White,
     ) {
-        Box(Modifier.background(Brush.linearGradient(listOf(hero, MaterialTheme.colorScheme.surfaceVariant)))) {
-            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Available balance", style = MaterialTheme.typography.labelLarge, color = heroText.copy(.72f))
-                        MoneyText(totals.balance, currency, hidden, true)
+        Box(Modifier.background(Brush.horizontalGradient(listOf(Navy, Color(0xFF253D78))))) {
+            Canvas(Modifier.matchParentSize()) {
+                val center = Offset(size.width * 0.92f, size.height * 0.15f)
+                for (fraction in listOf(0.16f, 0.25f, 0.34f)) {
+                    drawCircle(
+                        Color.White.copy(alpha = 0.10f),
+                        radius = size.width * fraction,
+                        center = center,
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                }
+            }
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Total balance", color = muted, style = MaterialTheme.typography.labelLarge)
+                        MoneyText(totals.balance, currency, hidden, large = true)
                     }
                     IconButton(onClick = onTogglePrivacy) {
-                        Icon(if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, if (hidden) "Show available balance" else "Hide available balance", tint = heroText)
+                        Icon(
+                            if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                            if (hidden) "Show available balance" else "Hide available balance",
+                            tint = muted,
+                        )
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    HeroMetric("Income", totals.income, currency, hidden, Emerald)
-                    HeroMetric("Expenses", totals.expense, currency, hidden, Coral)
+                HorizontalDivider(color = Color.White.copy(alpha = 0.20f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    BalanceMetric("Income", totals.income, currency, hidden, Color(0xFF92E7C7), Icons.Outlined.SouthWest, Modifier.weight(1f))
+                    BalanceMetric("Expenses", totals.expense, currency, hidden, muted, Icons.Outlined.NorthEast, Modifier.weight(1f))
                 }
             }
         }
@@ -151,34 +243,49 @@ private fun BalanceHero(totals: Totals, currency: String, hidden: Boolean, onTog
 }
 
 @Composable
-private fun RowScope.HeroMetric(label: String, amount: Long, currency: String, hidden: Boolean, color: Color) {
-    val heroText = MaterialTheme.colorScheme.onPrimaryContainer
-    Row(Modifier.weight(1f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(8.dp).background(color, CircleShape))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = heroText.copy(.62f))
-            Text(if (hidden) "••••••" else Money.format(amount, currency), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+private fun BalanceMetric(
+    label: String, amount: Long, currency: String, hidden: Boolean,
+    color: Color, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
+            Text(label, color = color, style = MaterialTheme.typography.labelMedium)
+        }
+        MoneyText(amount, currency, hidden)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PeriodSelector(selected: String, onSelected: (String) -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (option in listOf("Today", "Week", "Month", "Last month", "Year", "Custom")) {
+            FilterChip(
+                selected = option == selected,
+                onClick = { onSelected(option) },
+                label = { Text(option, style = MaterialTheme.typography.labelMedium) },
+            )
         }
     }
 }
 
 @Composable
-private fun SingleChoiceRow(options: List<String>, selected: String, onSelected: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        options.forEach { option ->
-            val active = option == selected
-            Surface(onClick = { onSelected(option) }, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.small, color = if (active) MaterialTheme.colorScheme.surface else Color.Transparent, tonalElevation = if (active) 2.dp else 0.dp) {
-                Box(Modifier.padding(vertical = 10.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { Text(option, style = MaterialTheme.typography.labelMedium, color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-        }
+private fun DateRangeFields(start: String, end: String, onStart: (String) -> Unit, onEnd: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FormField("Start (YYYY-MM-DD)", start, onStart, modifier = Modifier.weight(1f))
+        FormField("End (YYYY-MM-DD)", end, onEnd, modifier = Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun CategoryChart(data: WorkspaceData, range: DateRange, hidden: Boolean) {
+private fun CategoryChart(data: WorkspaceData, report: FinancialReport?, hidden: Boolean) {
     if (hidden) { Text("••••••", style = MaterialTheme.typography.headlineMedium); Text("Chart hidden for privacy", color = MaterialTheme.colorScheme.onSurfaceVariant); return }
-    val report by produceState<FinancialReport?>(null, data.ledger, range) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { data.ledger.report(range) } }
-    val groups = report?.categories?.toList()?.sortedByDescending { it.second } ?: emptyList()
+    if (report == null) { CircularProgressIndicator(); return }
+    val groups = report.categories.toList().sortedByDescending { it.second }
     if (groups.isEmpty()) { Text("No expenses in this period.", color = MaterialTheme.colorScheme.onSurfaceVariant); return }
     val max = groups.maxOf { it.second }.toDouble()
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -186,12 +293,19 @@ private fun CategoryChart(data: WorkspaceData, range: DateRange, hidden: Boolean
             val category = data.categories.find { it.id == id }
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Box(Modifier.size(30.dp).background(Color(category?.color ?: 0xFF1F9D78), MaterialTheme.shapes.small), contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(categoryIcon(category?.icon ?: "Category"), null, tint = Color.White, modifier = Modifier.size(17.dp)) }
+                    IconTile(categoryIcon(category?.icon ?: "Category"), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(10.dp))
                     Text(category?.name ?: "Category", Modifier.weight(1f))
                     MoneyText(amount, data.workspace.profile.currency, false)
                 }
-                LinearProgressIndicator(progress = { (amount / max).toFloat() }, modifier = Modifier.fillMaxWidth(), color = Color(category?.color ?: 0xFF1F9D78), trackColor = MaterialTheme.colorScheme.surfaceVariant)
+                LinearProgressIndicator(
+                    progress = { (amount / max).toFloat() },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color(category?.color ?: 0xFF3156C7),
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
+                )
             }
         }
     }
@@ -204,28 +318,26 @@ fun AnalyticsScreen(data: WorkspaceData, vm: AppViewModel, hidden: Boolean) {
     var end by remember { mutableStateOf(LocalDate.now().toString()) }
     val prefs by vm.preferences.collectAsState()
     val currency = data.workspace.profile.currency
-    val range = runCatching { if (period == "Custom") DateRange(LocalDate.parse(start).toEpochDay(), LocalDate.parse(end).toEpochDay()) else DateRange.named(period, prefs.mondayFirst) }
-    val report by produceState<FinancialReport?>(null, data.ledger, range.getOrNull()) { value = range.getOrNull()?.let { selected -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { data.ledger.report(selected) } } }
+    val range = runCatching { if (period == "Custom") DateRange(LocalDate.parse(start).toEpochDay(), LocalDate.parse(end).toEpochDay()) else DateRange.named(period, prefs.mondayFirst) }.getOrNull()
+    val report = if (!hidden && range != null) rememberFinancialReport(data.ledger, range) else null
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = PaddingValues(20.dp, 18.dp, 20.dp, 36.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        item { ScreenHeader(eyebrow = "Insights", title = "Analytics", subtitle = "Understand the patterns behind your spending.") }
-        item {
-            SectionCard("Time range") {
-                AnalyticsPeriodSelector(period) { period = it }
-                if (period == "Custom") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FormField("Start", start, { start = it }, modifier = Modifier.weight(1f))
-                        FormField("End", end, { end = it }, modifier = Modifier.weight(1f))
-                    }
+        item { ScreenHeader("Analytics") }
+        item { PeriodSelector(period) { period = it } }
+        if (period == "Custom") item { DateRangeFields(start, end, { start = it }, { end = it }) }
+        if (range == null) item { Text("Enter a valid date range.", color = MaterialTheme.colorScheme.error) }
+        else {
+            item {
+                SectionCard("Income vs expenses") {
+                    if (hidden || report != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            MetricTile("Income", report?.totals?.income ?: 0, currency, hidden, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                            MetricTile("Expenses", report?.totals?.expense ?: 0, currency, hidden, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
+                        }
+                    } else CircularProgressIndicator()
                 }
             }
-        }
-        if (range.isFailure) item { Text("Enter a valid date range.", color = MaterialTheme.colorScheme.error) }
-        else {
-            val income = report?.totals?.income ?: 0
-            val expenses = report?.totals?.expense ?: 0
-            item { SectionCard("Income vs expenses") { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { MetricTile("Income", income, currency, hidden, Emerald, Modifier.weight(1f)); MetricTile("Expenses", expenses, currency, hidden, Coral, Modifier.weight(1f)) } } }
-            item { SectionCard("Category distribution") { CategoryChart(data, range.getOrThrow(), hidden) } }
-            item { SectionCard("Monthly trend") { TrendChart(report, range.getOrThrow(), currency, hidden) } }
+            item { SectionCard("Category distribution") { CategoryChart(data, report, hidden) } }
+            item { SectionCard("Monthly trend") { TrendChart(report, range, currency, hidden) } }
             item {
                 SectionCard("Budget vs actual") {
                     val month = YearMonth.now().toString()
@@ -245,36 +357,41 @@ fun AnalyticsScreen(data: WorkspaceData, vm: AppViewModel, hidden: Boolean) {
 }
 
 @Composable
-private fun AnalyticsPeriodSelector(selected: String, onSelected: (String) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        listOf("Today", "Week", "Month", "Last month", "Year", "Custom").forEach { period ->
-            FilterChip(
-                selected = selected == period,
-                onClick = { onSelected(period) },
-                label = { Text(period) },
-            )
-        }
-    }
-}
-
-@Composable
 private fun TrendChart(report: FinancialReport?, range: DateRange, currency: String, hidden: Boolean) {
     if (hidden) { Text("••••••", style = MaterialTheme.typography.headlineMedium); Text("Chart hidden for privacy"); return }
+    if (report == null) { CircularProgressIndicator(); return }
     val firstMonth = YearMonth.from(LocalDate.ofEpochDay(range.start))
     val lastMonth = YearMonth.from(LocalDate.ofEpochDay(range.end))
     val count = minOf(12L, java.time.temporal.ChronoUnit.MONTHS.between(firstMonth, lastMonth) + 1).toInt()
     val months = (count - 1 downTo 0).map { lastMonth.minusMonths(it.toLong()) }
-    val values = months.map { report?.months?.get(it) ?: 0L }
+    val values = months.map { report.months[it] ?: 0L }
     val chartColor = MaterialTheme.colorScheme.primary
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
     Canvas(Modifier.fillMaxWidth().height(130.dp)) {
         val max = values.maxOrNull()?.coerceAtLeast(1)?.toDouble() ?: 1.0
-        val width = size.width / months.size
+        val columnWidth = size.width / months.size
+        val barWidth = minOf(columnWidth * 0.60f, 32.dp.toPx())
+        for (step in 0..4) {
+            val y = size.height * step / 4f
+            drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+        }
         values.forEachIndexed { index, value ->
-            drawLine(chartColor, Offset(width * (index + .5f), size.height), Offset(width * (index + .5f), size.height - (value / max * size.height).toFloat()), strokeWidth = width * .55f)
+            if (value > 0) {
+                val height = (value / max * size.height).toFloat()
+                drawRoundRect(
+                    color = chartColor,
+                    topLeft = Offset(columnWidth * (index + 0.5f) - barWidth / 2, size.height - height),
+                    size = Size(barWidth, height),
+                    cornerRadius = CornerRadius(4.dp.toPx()),
+                )
+            }
         }
     }
-    months.forEachIndexed { i, month -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(month.toString(), style = MaterialTheme.typography.labelMedium); MoneyText(values[i], currency, false) } }
+    val dateFormat = DateTimeFormatter.ofPattern("MMM uuuu")
+    months.forEachIndexed { index, month ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(month.format(dateFormat), style = MaterialTheme.typography.labelMedium)
+            MoneyText(values[index], currency, false)
+        }
+    }
 }

@@ -4,91 +4,81 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-val Emerald = Color(0xFF1F9D78)
-val Navy = Color(0xFF18233A)
-val Ink = Color(0xFF172033)
-val Mist = Color(0xFFF4F7F5)
-val Cloud = Color(0xFFE8EFEC)
-val Coral = Color(0xFFE56B58)
-val Lavender = Color(0xFF7668D6)
+val Navy = Color(0xFF14213D)
 
-private val SystemLightColors =
-    lightColorScheme(
-        primary = Emerald,
-        onPrimary = Color.White,
-        primaryContainer = Color(0xFFD7F3E9),
-        onPrimaryContainer = Color(0xFF073D2C),
-        secondary = Navy,
-        onSecondary = Color.White,
-        secondaryContainer = Color(0xFFE0E8F5),
-        onSecondaryContainer = Ink,
-        tertiary = Lavender,
-        onTertiary = Color.White,
-        background = Mist,
-        onBackground = Ink,
-        surface = Color.White,
-        onSurface = Ink,
-        surfaceVariant = Cloud,
-        onSurfaceVariant = Color(0xFF617069),
-        outline = Color(0xFFD4DED9),
-        error = Color(0xFFB6473B),
-        errorContainer = Color(0xFFFFE2DD),
-    )
+private val LightColors = lightColorScheme(
+    primary = Color(0xFF3156C7),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE7EDFF),
+    onPrimaryContainer = Color(0xFF203C99),
+    secondary = Color(0xFF46546C),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFEBEFF6),
+    onSecondaryContainer = Color(0xFF33425C),
+    tertiary = Color(0xFF087456),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFDEF4EB),
+    onTertiaryContainer = Color(0xFF08533F),
+    background = Color(0xFFF5F7FC),
+    onBackground = Color(0xFF17233B),
+    surface = Color.White,
+    onSurface = Color(0xFF17233B),
+    surfaceVariant = Color(0xFFEFF2F8),
+    onSurfaceVariant = Color(0xFF52617A),
+    outline = Color(0xFF75839A),
+    outlineVariant = Color(0xFFDCE3EF),
+    surfaceContainerLow = Color(0xFFF0F3F9),
+    surfaceContainer = Color(0xFFEAEEF6),
+    surfaceContainerHigh = Color(0xFFE5EBF5),
+    error = Color(0xFFAD303D),
+    onError = Color.White,
+    errorContainer = Color(0xFFFFE8E9),
+    onErrorContainer = Color(0xFF801B29),
+)
 
-private val SystemDarkColors =
-    darkColorScheme(
-        primary = Color(0xFF61D6AD),
-        onPrimary = Color(0xFF073D2C),
-        primaryContainer = Color(0xFF155E49),
-        onPrimaryContainer = Color(0xFFB9F6DE),
-        secondary = Color(0xFFAFC3E8),
-        onSecondary = Color(0xFF1D2A43),
-        secondaryContainer = Color(0xFF2A3A5B),
-        onSecondaryContainer = Color(0xFFDCE7FF),
-        tertiary = Color(0xFFBBB1FF),
-        onTertiary = Color(0xFF29215E),
-        background = Color(0xFF101722),
-        onBackground = Color(0xFFE8F0EC),
-        surface = Color(0xFF172130),
-        onSurface = Color(0xFFE8F0EC),
-        surfaceVariant = Color(0xFF253448),
-        onSurfaceVariant = Color(0xFFB2C1BB),
-        outline = Color(0xFF42564F),
-        error = Color(0xFFFFB4A9),
-        errorContainer = Color(0xFF6A2C25),
-    )
-
-private val WhiteColors =
-    lightColorScheme(
-        primary = Color(0xFF356A86),
-        onPrimary = Color.White,
-        primaryContainer = Color(0xFFDCECF5),
-        onPrimaryContainer = Color(0xFF123447),
-        secondary = Color(0xFF5E7180),
-        onSecondary = Color.White,
-        secondaryContainer = Color(0xFFEAF0F4),
-        onSecondaryContainer = Color(0xFF263642),
-        tertiary = Color(0xFF7085A2),
-        onTertiary = Color.White,
-        background = Color(0xFFF8FAFC),
-        onBackground = Color(0xFF1D2933),
-        surface = Color.White,
-        onSurface = Color(0xFF1D2933),
-        surfaceVariant = Color(0xFFEEF2F5),
-        onSurfaceVariant = Color(0xFF64727C),
-        outline = Color(0xFFD5DEE4),
-        error = Color(0xFFB84E4E),
-        errorContainer = Color(0xFFFFE4E1),
-    )
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFFAEC0FF),
+    onPrimary = Color(0xFF172F82),
+    primaryContainer = Color(0xFF283B75),
+    onPrimaryContainer = Color(0xFFDEE5FF),
+    secondary = Color(0xFFB8C5DF),
+    onSecondary = Color(0xFF23324B),
+    secondaryContainer = Color(0xFF263551),
+    onSecondaryContainer = Color(0xFFDCE6FC),
+    tertiary = Color(0xFF85DCBD),
+    onTertiary = Color(0xFF003827),
+    tertiaryContainer = Color(0xFF174F3E),
+    onTertiaryContainer = Color(0xFFAAEFD7),
+    background = Color(0xFF0F1728),
+    onBackground = Color(0xFFEBF0FF),
+    surface = Color(0xFF172338),
+    onSurface = Color(0xFFEBF0FF),
+    surfaceVariant = Color(0xFF22314B),
+    onSurfaceVariant = Color(0xFFB5C2DA),
+    outline = Color(0xFF8898B4),
+    outlineVariant = Color(0xFF354664),
+    surfaceContainerLow = Color(0xFF18253A),
+    surfaceContainer = Color(0xFF1C2A41),
+    surfaceContainerHigh = Color(0xFF263550),
+    error = Color(0xFFFFB3BA),
+    onError = Color(0xFF650E20),
+    errorContainer = Color(0xFF672637),
+    onErrorContainer = Color(0xFFFFD9DD),
+)
 
 private val CreamColors =
     lightColorScheme(
@@ -136,78 +126,60 @@ private val GreenBlueColors =
         errorContainer = Color(0xFFFFE1DE),
     )
 
-private val BlackColors =
-    darkColorScheme(
-        primary = Color(0xFF8ED0C4),
-        onPrimary = Color(0xFF123B38),
-        primaryContainer = Color(0xFF28514D),
-        onPrimaryContainer = Color(0xFFD0F2EA),
-        secondary = Color(0xFFAFC9E1),
-        onSecondary = Color(0xFF1D3448),
-        secondaryContainer = Color(0xFF2D455D),
-        onSecondaryContainer = Color(0xFFDDEEFF),
-        tertiary = Color(0xFFC6C0F1),
-        onTertiary = Color(0xFF302D50),
-        background = Color(0xFF080A0B),
-        onBackground = Color(0xFFE9F0EE),
-        surface = Color(0xFF111516),
-        onSurface = Color(0xFFE9F0EE),
-        surfaceVariant = Color(0xFF202829),
-        onSurfaceVariant = Color(0xFFB6C5C1),
-        outline = Color(0xFF455553),
-        error = Color(0xFFFFB4AB),
-        errorContainer = Color(0xFF672D28),
+private val FinanceTypography = Typography().run {
+    copy(
+        displayLarge = displayLarge.copy(
+            fontSize = 38.sp,
+            lineHeight = 44.sp,
+            letterSpacing = (-1.1).sp,
+            fontWeight = FontWeight.Bold,
+            fontFeatureSettings = "tnum",
+        ),
+        headlineLarge = headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp),
+        headlineMedium = headlineMedium.copy(
+            fontSize = 28.sp,
+            lineHeight = 34.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.6).sp,
+        ),
+        titleLarge = titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold),
+        labelMedium = labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp),
     )
+}
 
 @Composable
-fun BudgetSphereTheme(
-    mode: String = "System",
-    accent: Color? = null,
-    content: @Composable () -> Unit,
-) {
+fun BudgetSphereTheme(mode: String = "System", content: @Composable () -> Unit) {
     val dark = when (mode) {
-        "Black", "Dark" -> true
-        "White", "Cream", "Green Blue", "Light" -> false
+        "Dark", "Black" -> true
+        "Light", "White", "Cream", "Green Blue" -> false
         else -> isSystemInDarkTheme()
     }
     val activity = LocalActivity.current as? ComponentActivity
     DisposableEffect(activity, dark) {
-        val style = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        val transparent = android.graphics.Color.TRANSPARENT
+        val style = if (dark) SystemBarStyle.dark(transparent)
+        else SystemBarStyle.light(transparent, transparent)
         activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
         onDispose {}
     }
-    val baseColors = when (mode) {
-        "White", "Light" -> WhiteColors
-        "Black", "Dark" -> BlackColors
-        "Cream" -> CreamColors
-        "Green Blue" -> GreenBlueColors
-        else -> if (dark) SystemDarkColors else SystemLightColors
-    }
-    val primary by animateColorAsState(
-        if (accent == null) baseColors.primary else lerp(baseColors.primary, accent, 0.24f),
-        label = "Workspace accent",
-    )
     MaterialTheme(
-        colorScheme = baseColors.copy(primary = primary),
-        typography = Typography().withBudgetSphereScale(),
+        colorScheme = when (mode) {
+            "White" -> LightColors.copy(background = Color.White)
+            "Black" -> DarkColors.copy(background = Color(0xFF090D15))
+            "Cream" -> CreamColors
+            "Green Blue" -> GreenBlueColors
+            else -> if (dark) DarkColors else LightColors
+        },
+        typography = FinanceTypography,
         shapes = Shapes(
-            extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(0),
-            small = androidx.compose.foundation.shape.RoundedCornerShape(0),
-            medium = androidx.compose.foundation.shape.RoundedCornerShape(0),
-            large = androidx.compose.foundation.shape.RoundedCornerShape(0),
-            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(0),
+            extraSmall = RoundedCornerShape(6.dp),
+            small = RoundedCornerShape(10.dp),
+            medium = RoundedCornerShape(16.dp),
+            large = RoundedCornerShape(22.dp),
+            extraLarge = RoundedCornerShape(28.dp),
         ),
         content = content,
     )
 }
-
-private fun Typography.withBudgetSphereScale() = copy(
-    displayLarge = displayLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
-    headlineLarge = headlineLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
-    headlineMedium = headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
-    titleLarge = titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-    titleMedium = titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-    bodyLarge = bodyLarge.copy(lineHeight = bodyLarge.lineHeight * 1.15f),
-    labelLarge = labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-)

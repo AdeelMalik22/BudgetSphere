@@ -70,12 +70,12 @@ fun PortabilityScreen(
             else secret.fill('\u0000')
         }
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = PaddingValues(20.dp, 18.dp, 20.dp, 36.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { ScreenHeader(eyebrow = "Portability", title = "Keep your data yours", subtitle = "Move a profile or protect your whole account.") }
-        item { PrivacyNotice(hidden) }
+        item { ScreenHeader("Backup & export") }
+        if (hidden) item { PrivacyNotice(true) }
         item {
             SectionCard("Export active profile") {
                 Text(
-                    "CSV and JSON exports are unencrypted. They contain only ${data.workspace.profile.name}'s transactions and metadata; receipt images are included only in encrypted account backups."
+                    "Export this workspace’s transactions and metadata in CSV or JSON. These files are unencrypted and exclude receipt images."
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(enabled = !hidden && !busy, onClick = { mode = "CSV" }, modifier = Modifier.weight(1f)) { Icon(Icons.Outlined.TableChart, null); Spacer(Modifier.width(6.dp)); Text("CSV") }
@@ -86,22 +86,22 @@ fun PortabilityScreen(
         item {
             SectionCard("Encrypted account backup") {
                 Text(
-                    "Back up all profiles, categories, transactions, budgets, receipt images, and supported appearance/privacy preferences. Choose a separate passphrase with at least 12 characters. Account login credentials and biometric keys are never exported."
+                    "Back up every workspace, including receipts and preferences, with a separate passphrase of at least 12 characters."
                 )
                 Button(enabled = !hidden && !busy, onClick = { mode = "Backup" }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Lock, null); Spacer(Modifier.width(8.dp)); Text("Create encrypted backup") }
             }
         }
         item {
-            SectionCard("Restore safely") {
+            SectionCard("Restore backup") {
                 Text(
-                    "Restore into new profiles under your currently authenticated account. Existing profiles are kept. If you lose a local account, first create a new account and restore using your backup passphrase. There is no remote recovery."
+                    "Restore into new workspaces using your backup passphrase. This keeps your current workspaces."
                 )
                 OutlinedButton(enabled = !hidden && !busy, onClick = { mode = "Restore" }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.FileOpen, null); Spacer(Modifier.width(8.dp)); Text("Restore encrypted backup") }
             }
         }
         item {
             Text(
-                "Backups are limited to 80 MB before encryption. Save them outside app-private storage. Losing both your local account and backup passphrase makes recovery impossible. Transfers and reminder preferences are not cloud-synced.",
+                "Backups are limited to 80 MB before encryption. Keep the backup file and its passphrase somewhere you can access after reinstalling.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

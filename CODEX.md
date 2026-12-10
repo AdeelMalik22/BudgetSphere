@@ -46,7 +46,7 @@ Room is the financial source of truth. Account/profile ownership is represented 
 
 ## Current review note
 
-The privacy lock masks amounts, charts, and sensitive form contents, but descriptive financial metadata is still visible while locked in some screens. In particular, transaction titles/categories/dates, transaction detail headings, budget category names/months, and the categories screen need a complete locked-state masking pass. Keep this limitation documented until fixed and tested.
+The privacy lock masks financial values, record details, and workspace metadata. Locked transaction history uses an unfiltered query and generic row icons. Locking closes category management dialogs. Placeholder rows remain visible.
 
 Relevant code includes:
 
